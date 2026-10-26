@@ -1,0 +1,34 @@
+graph TD
+    %% Document processing
+    A[Upload syllabus PDF or DOCX] --> B[Extract document text]
+    B --> C[PDF parser]
+    B --> D[DOCX parser]
+    C --> E[Identify dates and items]
+    D --> E
+    E --> F["Preview and review results<br><i>Extracts: title, date, type, course</i>"]
+    F -->|Save extracted schedule items| G[(SQLite Database<br>ScheduleItem records)]
+    G -->|Read saved schedule items| H[View schedule in Django UI]
+
+    %% User actions and their database effects
+    H --> Add[Add schedule item]
+    H --> Edit[Edit schedule item]
+    H --> Delete[Delete schedule item]
+    H --> Complete[Mark item complete]
+
+    Add -->|INSERT: create a new record| G
+    Edit -->|UPDATE: change fields in the existing record| G
+    Delete -->|DELETE: remove the existing record| G
+    Complete -->|UPDATE: set completion status to complete| G
+
+    %% Data Model Annotation
+    subgraph DataModel["Data Model"]
+        Direction_DataModel[Course] --- Element_DataModel[ScheduleItem]
+        Element_DataModel -.-> Field1[title]
+        Element_DataModel -.-> Field2[date]
+        Element_DataModel -.-> Field3[type]
+        Element_DataModel -.-> Field4[course]
+        Element_DataModel -.-> Field5[completion status]
+    end
+
+    G --- DataModel
+    style DataModel fill:#f9f9f9,stroke:#333,stroke-dasharray:5 5
