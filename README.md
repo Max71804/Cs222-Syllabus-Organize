@@ -107,6 +107,9 @@ This repository is currently being prepared for development. **Installation and 
 
 Until then, this README describes the intended application and development plan; it is not a runnable setup guide.
 
+## Additional Notes
+We are currently in the process of acquiring another teammate for this project.
+
 ## Authors
 
 - **Max Situ**
