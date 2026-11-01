@@ -1,0 +1,63 @@
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
+
+from .forms import CourseForm, ScheduleItemForm
+from .models import Course, ScheduleItem
+
+
+def dashboard(request):
+    return render(
+        request,
+        "schedule/dashboard.html",
+        {
+            "courses": Course.objects.all(),
+            "items": ScheduleItem.objects.select_related("course"),
+        },
+    )
+
+
+def course_create(request):
+    form = CourseForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        return redirect("schedule:dashboard")
+    return render(
+        request, "schedule/form.html", {"form": form, "heading": "Add course"}
+    )
+
+
+def item_create(request):
+    form = ScheduleItemForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        return redirect("schedule:dashboard")
+    return render(
+        request, "schedule/form.html", {"form": form, "heading": "Add schedule item"}
+    )
+
+
+def item_edit(request, pk):
+    item = get_object_or_404(ScheduleItem, pk=pk)
+    form = ScheduleItemForm(request.POST or None, instance=item)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        return redirect("schedule:dashboard")
+    return render(
+        request, "schedule/form.html", {"form": form, "heading": "Edit schedule item"}
+    )
+
+
+def item_delete(request, pk):
+    item = get_object_or_404(ScheduleItem, pk=pk)
+    if request.method == "POST":
+        item.delete()
+        return redirect("schedule:dashboard")
+    return render(request, "schedule/confirm_delete.html", {"item": item})
+
+
+@require_POST
+def item_toggle(request, pk):
+    item = get_object_or_404(ScheduleItem, pk=pk)
+    item.completed = not item.completed
+    item.save(update_fields=["completed"])
+    return redirect("schedule:dashboard")
