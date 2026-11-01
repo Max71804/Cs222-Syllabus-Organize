@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Syllabus Schedule Organizer</title>
+  <style>
+    :root { font-family: system-ui, -apple-system, sans-serif; color: #243045; background: #f6f8fc; }
+    body { margin: 0; }
+    header { background: #172e57; color: white; padding: 1.1rem max(1rem, calc((100vw - 1000px)/2)); }
+    header h1 { font-size: 1.4rem; margin: 0; }
+    main { max-width: 1000px; margin: 2rem auto; padding: 0 1rem; }
+    a { color: #1753a1; }
+    .actions { display: flex; flex-wrap: wrap; gap: .7rem; margin: 1rem 0 2rem; }
+    .button, button { border: 0; border-radius: .45rem; padding: .55rem .8rem; background: #1753a1; color: white; text-decoration: none; cursor: pointer; font: inherit; }
+    button.secondary, .button.secondary { background: #e8edf6; color: #1753a1; }
+    .panel { background: white; border: 1px solid #dfe5ed; padding: 1.2rem; border-radius: .7rem; margin-bottom: 1rem; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border-bottom: 1px solid #e9edf3; text-align: left; padding: .75rem .45rem; }
+    th { font-size: .85rem; color: #576477; }
+    .table-scroll { overflow-x: auto; }
+    .done { color: #597066; text-decoration: line-through; }
+    label { display: block; font-weight: 600; margin-bottom: .3rem; }
+    input, select { font: inherit; max-width: 100%; padding: .5rem; border: 1px solid #aeb9c9; border-radius: .35rem; }
+    form p { margin: 1rem 0; }
+    .errorlist { color: #a32121; }
+    .inline { display: inline; }
+    .inline button { font-size: .85rem; }
+    .muted { color: #5d6979; }
+  </style>
+</head>
+<body>
+  <header><h1>Syllabus Schedule Organizer</h1></header>
+  <main>
+    {% block content %}{% endblock %}
+    <p class="muted">CS 222 prototype — local development only. Do not upload private student data.</p>
+  </main>
+</body>
+</html>
