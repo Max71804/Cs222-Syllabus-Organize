@@ -2,7 +2,7 @@
 
 **CS 222 — Software Design Project**  
 **Team:** Max Situ, Mihir Dharmadhikari, and Sriram Natarajan  
-**Status:** Planning / early development
+**Status:** Early development — Django starter added; syllabus parsing is planned
 
 ## Overview
 
@@ -105,9 +105,28 @@ All team members will contribute to testing, documentation, and the final presen
 
 ## Getting Started
 
-This repository is currently being prepared for development. **Installation and run commands will be added once the Django project scaffold and dependencies are committed.**
+A local Django starter application is now available, including course and
+schedule-item management backed by SQLite. The PDF/DOCX upload and automatic
+syllabus parsing pipeline are **not implemented yet**.
 
-Until then, this README describes the intended application and development plan; it is not a runnable setup guide.
+For full setup and scope details, see [docs/SETUP.md](docs/SETUP.md).
+
+```bash
+git clone https://github.com/Max71804/Cs222-Syllabus-Organize.git
+cd Cs222-Syllabus-Organize
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python manage.py migrate
+python manage.py runserver
+```
+
+Open http://127.0.0.1:8000/ and add a course first, then create schedule items.
+Run tests with `python manage.py test`.
+
+**Important:** This is a local-only class project prototype. The application
+does not yet have user authentication or secure document handling. Do not
+upload private academic data or deploy it publicly.
 
 ## Authors
 

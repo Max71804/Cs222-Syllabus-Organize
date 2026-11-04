@@ -1,0 +1,48 @@
+{% extends "schedule/base.html" %}
+{% block content %}
+  <h2>My schedule</h2>
+  <p class="muted">Track your courses and deadlines in one place.</p>
+  <nav class="actions">
+    <a class="button" href="{% url 'schedule:course_create' %}">Add course</a>
+    <a class="button" href="{% url 'schedule:item_create' %}">Add schedule item</a>
+  </nav>
+  <section class="panel">
+    <h3>Courses</h3>
+    {% if courses %}
+      <ul>{% for course in courses %}<li>{{ course.code }} — {{ course.name }}</li>{% endfor %}</ul>
+    {% else %}
+      <p>No courses yet. Add your first course above.</p>
+    {% endif %}
+  </section>
+  <section class="panel">
+    <h3>Schedule items</h3>
+    {% if items %}
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Date</th><th>Course</th><th>Title</th><th>Type</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody>
+          {% for item in items %}
+            <tr>
+              <td>{{ item.date|date:"M j, Y" }}</td>
+              <td>{{ item.course.code }}</td>
+              <td{% if item.completed %} class="done"{% endif %}>{{ item.title }}</td>
+              <td>{{ item.get_type_display }}</td>
+              <td>{% if item.completed %}Done{% else %}Pending{% endif %}</td>
+              <td>
+                <form class="inline" method="post" action="{% url 'schedule:item_toggle' item.pk %}">
+                  {% csrf_token %}
+                  <button class="secondary" type="submit">{% if item.completed %}Undo{% else %}Complete{% endif %}</button>
+                </form>
+                <a href="{% url 'schedule:item_edit' item.pk %}">Edit</a>
+                <a href="{% url 'schedule:item_delete' item.pk %}">Delete</a>
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p>No schedule items yet. Add one to get started.</p>
+    {% endif %}
+  </section>
+{% endblock %}

@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the proposed structure of the Syllabus Schedule Organizer. It builds on the workflow in [`syll_schema.mmd`](../syll_schema.mmd) and the stack in the [README](../README.md). It is a plan, not a description of finished code.
+This document describes the proposed structure of the Syllabus Schedule Organizer. It builds on the workflow in [`syll_schema.mmd`](../syll_schema.mmd) and the stack in the [README](../README.md). Sections marked **(built)** match the current Django starter in `schedule/`; sections marked **(planned)** describe parsing work that is not implemented yet.
 
 ## 1. System components
 
@@ -13,7 +13,7 @@ flowchart LR
     subgraph Django["Django project"]
         direction TB
         URLS[urls.py] --> VIEWS[views.py]
-        VIEWS --> FORMS[forms.py<br/>upload + item edit forms]
+        VIEWS --> FORMS[forms.py<br/>course + item forms]
         VIEWS --> SVC[parsing/ service]
         VIEWS --> MODELS[models.py<br/>Course, ScheduleItem]
         SVC --> EXT[extractors<br/>pdf.py / docx.py]
@@ -37,32 +37,31 @@ flowchart LR
 | `models.py` | Defines the database tables and how they relate |
 | Templates | Upload page, review/preview page, schedule page |
 
-## 2. Data model
+## 2. Data model (built)
 
 ```mermaid
 erDiagram
-    COURSE ||--o{ SCHEDULE_ITEM : has
+    COURSE ||--o{ SCHEDULE_ITEM : "schedule_items"
     COURSE {
         int id PK
-        string code "e.g. CS 222"
+        string code "unique, e.g. CS 222"
         string name
-        string semester "e.g. Fall 2026"
     }
     SCHEDULE_ITEM {
         int id PK
-        int course_id FK
+        int course_id FK "on delete: cascade"
         string title
         date date
-        time time "optional"
-        string type "lecture, homework, quiz, exam, project, other"
-        bool completed
-        bool from_parser "true if extracted, false if added by hand"
+        string type "assignment, exam, quiz, class, other"
+        bool completed "default false"
     }
 ```
 
-`from_parser` lets the UI mark items that came from automatic extraction so students know to double-check them.
+Courses are ordered by `code`; schedule items by `date`, then `id`. Deleting a course deletes its items.
 
-## 3. Upload and review flow
+Possible future fields once parsing lands: an optional `time`, and a `from_parser` flag so the UI can mark auto-extracted items for a second look.
+
+## 3. Upload and review flow (planned)
 
 ```mermaid
 sequenceDiagram
@@ -88,42 +87,33 @@ sequenceDiagram
 
 Nothing is saved until the student confirms the review page. This keeps parser mistakes out of the database.
 
-## 4. Proposed URL routes
+## 4. URL routes
 
-| Method | Path | Purpose |
-| --- | --- | --- |
-| GET | `/` | Schedule page: all items, sorted by date |
-| GET | `/?course=<id>` | Schedule filtered by course (stretch goal) |
-| GET, POST | `/upload/` | Upload a syllabus |
-| GET, POST | `/review/` | Confirm or fix extracted items before saving |
-| GET, POST | `/items/new/` | Add an item by hand |
-| GET, POST | `/items/<id>/edit/` | Edit an item |
-| POST | `/items/<id>/delete/` | Delete an item |
-| POST | `/items/<id>/toggle/` | Mark an item complete or not complete |
-| GET | `/week/` | Weekly summary (stretch goal) |
+| Method | Path | Purpose | Status |
+| --- | --- | --- | --- |
+| GET | `/` | Dashboard: all items sorted by date | built |
+| GET, POST | `/courses/add/` | Add a course | built |
+| GET, POST | `/items/add/` | Add an item by hand | built |
+| GET, POST | `/items/<id>/edit/` | Edit an item | built |
+| GET, POST | `/items/<id>/delete/` | Confirm and delete an item | built |
+| POST | `/items/<id>/toggle/` | Mark an item complete or not complete | built |
+| GET, POST | `/upload/` | Upload a syllabus | planned |
+| GET, POST | `/review/` | Confirm or fix extracted items before saving | planned |
+| GET | `/?course=<id>` | Filter by course | stretch |
+| GET | `/week/` | Weekly summary | stretch |
 
-## 5. Proposed folder layout
+## 5. Folder layout
 
 ```text
 Cs222-Syllabus-Organize/
 ├── manage.py
-├── syllabus_organizer/      # Django project settings
-│   ├── settings.py
-│   └── urls.py
-├── schedule/                # main Django app
-│   ├── models.py
-│   ├── views.py
-│   ├── forms.py
-│   ├── urls.py
-│   ├── templates/schedule/
-│   └── parsing/
-│       ├── extractors.py
-│       └── date_finder.py
-├── tests/
-│   ├── fixtures/            # sample syllabi (PDF, DOCX, empty, corrupt)
-│   ├── test_parsing.py
-│   ├── test_models.py
-│   └── test_views.py
+├── config/                  # Django project settings and root urls   (built)
+├── schedule/                # main Django app                         (built)
+│   ├── models.py            # Course, ScheduleItem
+│   ├── views.py, forms.py, urls.py, tests.py
+│   ├── templates/schedule/  # base, dashboard, form, confirm_delete
+│   └── parsing/             # extractors.py, date_finder.py           (planned)
+├── tests/fixtures/          # sample syllabi: PDF, DOCX, empty, corrupt (planned)
 └── docs/
 ```
 
