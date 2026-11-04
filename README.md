@@ -1,7 +1,7 @@
 # Syllabus Schedule Organizer
 
 **CS 222 — Software Design Project**  
-**Team:** Max Situ and Mihir Dharmadhikari  
+**Team:** Max Situ, Mihir Dharmadhikari, and Sriram Natarajan  
 **Status:** Planning / early development
 
 ## Overview
@@ -93,7 +93,7 @@ We plan to use **pytest** for parser, model, schedule-management, and integratio
 
 Python code will follow **PEP 8**, with **Black** for formatting and **Ruff** for linting. Meaningful changes will go through GitHub pull requests, testing, and peer review.
 
-Both team members will contribute to testing, documentation, and the final presentation. Specific ownership of frontend/parsing/assignment management versus backend/database/conflict detection will be finalized during project planning.
+All team members will contribute to testing, documentation, and the final presentation. Specific ownership of frontend/parsing/assignment management versus backend/database/conflict detection, along with Sriram's role, will be finalized during project planning.
 
 ## Risks and Considerations
 
@@ -107,12 +107,10 @@ This repository is currently being prepared for development. **Installation and 
 
 Until then, this README describes the intended application and development plan; it is not a runnable setup guide.
 
-## Additional Notes
-We are currently in the process of acquiring another teammate for this project.
-
 ## Authors
 
 - **Max Situ**
 - **Mihir Dharmadhikari**
+- **Sriram Natarajan**
 
 Developed as a CS 222 course project.
