@@ -70,6 +70,8 @@ Upload syllabus (PDF or DOCX)
       Persist changes
 ```
 
+See [docs/architecture.md](docs/architecture.md) for component, data model, request flow, and URL route diagrams.
+
 The proposed data model includes **Course** and **ScheduleItem**, with schedule-item fields such as title, date, type, course, and completion status. The parser will aim to return structured records containing `title`, `date`, `type`, and `course`.
 
 ## Development Roadmap
