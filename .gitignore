@@ -12,3 +12,7 @@ htmlcov/
 .DS_Store
 .idea/
 .vscode/
+.cache/
+.huggingface/
+input_files/
+output_text/
