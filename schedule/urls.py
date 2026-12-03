@@ -11,4 +11,5 @@ urlpatterns = [
     path("items/<int:pk>/edit/", views.item_edit, name="item_edit"),
     path("items/<int:pk>/delete/", views.item_delete, name="item_delete"),
     path("items/<int:pk>/toggle/", views.item_toggle, name="item_toggle"),
+    path("export/", views.calendar_export, name="calendar_export"),
 ]

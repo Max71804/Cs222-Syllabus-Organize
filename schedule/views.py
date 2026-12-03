@@ -1,7 +1,9 @@
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from .forms import CourseForm, ScheduleItemForm
+from .calendar_export import build_calendar
+from .forms import CalendarExportForm, CourseForm, ScheduleItemForm
 from .models import Course, ScheduleItem
 
 
@@ -61,3 +63,32 @@ def item_toggle(request, pk):
     item.completed = not item.completed
     item.save(update_fields=["completed"])
     return redirect("schedule:dashboard")
+
+
+def calendar_export(request):
+    """Show export options; download the .ics file when the form is submitted."""
+    if "download" not in request.GET:
+        return render(
+            request, "schedule/calendar_export.html", {"form": CalendarExportForm()}
+        )
+
+    form = CalendarExportForm(request.GET)
+    if not form.is_valid():
+        return render(
+            request, "schedule/calendar_export.html", {"form": form}, status=400
+        )
+
+    items = list(form.filtered_items())
+    if not items:
+        return render(
+            request,
+            "schedule/calendar_export.html",
+            {"form": form, "empty": True},
+        )
+
+    response = HttpResponse(
+        build_calendar(items, reminder_days=form.cleaned_data["reminder_days"]),
+        content_type="text/calendar; charset=utf-8",
+    )
+    response["Content-Disposition"] = 'attachment; filename="syllabus-deadlines.ics"'
+    return response

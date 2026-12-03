@@ -34,6 +34,7 @@ after cloning. Use `git branch -a` to see branch names.
 - Mark items complete or pending
 - Persist records with SQLite
 - Admin models registered (admin account optional)
+- Export schedule items to a calendar file (.ics) for Google Calendar, Apple Calendar, or Outlook, filtered by course, item type, and completion status, with optional reminders
 
 ## Run checks
 
