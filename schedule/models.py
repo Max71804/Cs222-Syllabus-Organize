@@ -35,3 +35,23 @@ class ScheduleItem(models.Model):
 
     def __str__(self):
         return f"{self.title} ({self.course.code}, {self.date})"
+
+
+class Syllabus(models.Model):
+    """Text extracted from an uploaded syllabus.
+
+    Only the extracted text is stored. The uploaded file itself is deleted
+    as soon as extraction finishes.
+    """
+
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="syllabi")
+    original_filename = models.CharField(max_length=255)
+    extracted_text = models.TextField()
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-uploaded_at", "-id"]
+        verbose_name_plural = "syllabi"
+
+    def __str__(self):
+        return f"{self.original_filename} ({self.course.code})"

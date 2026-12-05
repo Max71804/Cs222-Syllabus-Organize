@@ -1,5 +1,8 @@
+from pathlib import Path
+
 from django import forms
 
+from .extraction import ALLOWED_EXTENSIONS
 from .models import Course, ScheduleItem
 
 
@@ -18,3 +21,41 @@ class ScheduleItemForm(forms.ModelForm):
     class Meta:
         model = ScheduleItem
         fields = ["course", "title", "date", "type", "completed"]
+
+
+MAX_UPLOAD_MB = 10
+
+# First bytes of each supported format: PDFs start with "%PDF" and DOCX files
+# are ZIP archives that start with "PK".
+FILE_SIGNATURES = {".pdf": b"%PDF", ".docx": b"PK\x03\x04"}
+
+
+class SyllabusUploadForm(forms.Form):
+    course = forms.ModelChoiceField(queryset=Course.objects.all())
+    file = forms.FileField(
+        label="Syllabus file",
+        help_text=f"PDF or DOCX, up to {MAX_UPLOAD_MB} MB.",
+        widget=forms.ClearableFileInput(attrs={"accept": ",".join(ALLOWED_EXTENSIONS)}),
+    )
+
+    def clean_file(self):
+        upload = self.cleaned_data["file"]
+        suffix = Path(upload.name).suffix.lower()
+        if suffix not in ALLOWED_EXTENSIONS:
+            raise forms.ValidationError(
+                "Only PDF and DOCX files are supported. "
+                "Older .doc files need to be saved as .docx first."
+            )
+        if upload.size == 0:
+            raise forms.ValidationError("This file is empty.")
+        if upload.size > MAX_UPLOAD_MB * 1024 * 1024:
+            raise forms.ValidationError(f"This file is larger than {MAX_UPLOAD_MB} MB.")
+
+        signature = FILE_SIGNATURES[suffix]
+        header = upload.read(len(signature))
+        upload.seek(0)
+        if header != signature:
+            raise forms.ValidationError(
+                f"This doesn't look like a real {suffix[1:].upper()} file."
+            )
+        return upload

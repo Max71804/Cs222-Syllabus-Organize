@@ -34,6 +34,7 @@ after cloning. Use `git branch -a` to see branch names.
 - Mark items complete or pending
 - Persist records with SQLite
 - Admin models registered (admin account optional)
+- Upload a PDF or DOCX syllabus for a course and view its extracted text (Docling). The first upload downloads Docling's layout models and can take a minute; the uploaded file is deleted after extraction and only the text is saved
 
 ## Run checks
 

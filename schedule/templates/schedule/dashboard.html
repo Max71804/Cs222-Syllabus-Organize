@@ -5,6 +5,7 @@
   <nav class="actions">
     <a class="button" href="{% url 'schedule:course_create' %}">Add course</a>
     <a class="button" href="{% url 'schedule:item_create' %}">Add schedule item</a>
+    <a class="button" href="{% url 'schedule:syllabus_upload' %}">Upload syllabus</a>
   </nav>
   <section class="panel">
     <h3>Courses</h3>
@@ -14,6 +15,16 @@
       <p>No courses yet. Add your first course above.</p>
     {% endif %}
   </section>
+  {% if syllabi %}
+  <section class="panel">
+    <h3>Uploaded syllabi</h3>
+    <ul>
+      {% for syllabus in syllabi %}
+        <li><a href="{% url 'schedule:syllabus_detail' syllabus.pk %}">{{ syllabus.original_filename }}</a> — {{ syllabus.course.code }}, {{ syllabus.uploaded_at|date:"M j, Y" }}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
   <section class="panel">
     <h3>Schedule items</h3>
     {% if items %}

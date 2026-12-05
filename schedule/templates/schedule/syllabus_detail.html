@@ -1,0 +1,14 @@
+{% extends "schedule/base.html" %}
+{% block content %}
+  <section class="panel">
+    <h2>{{ syllabus.original_filename }}</h2>
+    <p class="muted">{{ syllabus.course }} · uploaded {{ syllabus.uploaded_at|date:"M j, Y g:i A" }}</p>
+    <p>Here is the text we extracted. Automatically finding deadlines in it is coming next. For now, use it as a reference while you add schedule items.</p>
+    <nav class="actions">
+      <a class="button" href="{% url 'schedule:item_create' %}">Add schedule item</a>
+      <a class="button secondary" href="{% url 'schedule:syllabus_delete' syllabus.pk %}">Delete syllabus</a>
+      <a class="button secondary" href="{% url 'schedule:dashboard' %}">Back to schedule</a>
+    </nav>
+    <pre class="extracted">{{ syllabus.extracted_text }}</pre>
+  </section>
+{% endblock %}
