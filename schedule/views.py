@@ -1,8 +1,14 @@
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
+from .deadlines import TermWindow, detect_deadlines, guess_term
 from .extraction import ExtractionError, extract_text
-from .forms import CourseForm, ScheduleItemForm, SyllabusUploadForm
+from .forms import (
+    CourseForm,
+    ScheduleItemForm,
+    SyllabusUploadForm,
+    TermWindowForm,
+)
 from .models import Course, ScheduleItem, Syllabus
 
 
@@ -28,8 +34,15 @@ def course_create(request):
     )
 
 
+ITEM_PREFILL_FIELDS = ("course", "title", "date", "type")
+
+
 def item_create(request):
-    form = ScheduleItemForm(request.POST or None)
+    # Detected deadlines link here with their details in the query string.
+    initial = {
+        name: request.GET[name] for name in ITEM_PREFILL_FIELDS if name in request.GET
+    }
+    form = ScheduleItemForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         form.save()
         return redirect("schedule:dashboard")
@@ -89,7 +102,28 @@ def syllabus_upload(request):
 
 def syllabus_detail(request, pk):
     syllabus = get_object_or_404(Syllabus.objects.select_related("course"), pk=pk)
-    return render(request, "schedule/syllabus_detail.html", {"syllabus": syllabus})
+    context = {"syllabus": syllabus}
+
+    if "term_start" in request.GET:
+        term_form = TermWindowForm(request.GET)
+        if term_form.is_valid():
+            term = TermWindow(
+                term_form.cleaned_data["term_start"],
+                term_form.cleaned_data["term_end"],
+            )
+            items = detect_deadlines(syllabus.extracted_text, term)
+            context["detected"] = items
+            context["needs_review"] = sum(
+                item.confidence in ("low", "needs_input") for item in items
+            )
+    else:
+        guess = guess_term(syllabus.uploaded_at.date())
+        term_form = TermWindowForm(
+            initial={"term_start": guess.start, "term_end": guess.end}
+        )
+
+    context["term_form"] = term_form
+    return render(request, "schedule/syllabus_detail.html", context)
 
 
 def syllabus_delete(request, pk):

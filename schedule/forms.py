@@ -59,3 +59,27 @@ class SyllabusUploadForm(forms.Form):
                 f"This doesn't look like a real {suffix[1:].upper()} file."
             )
         return upload
+
+
+class TermWindowForm(forms.Form):
+    """Semester dates used to work out years and check detected dates."""
+
+    term_start = forms.DateField(
+        label="Semester starts",
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        input_formats=["%Y-%m-%d"],
+    )
+    term_end = forms.DateField(
+        label="Semester ends",
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        input_formats=["%Y-%m-%d"],
+    )
+
+    def clean(self):
+        cleaned = super().clean()
+        start, end = cleaned.get("term_start"), cleaned.get("term_end")
+        if start and end and end < start:
+            raise forms.ValidationError("The semester must end after it starts.")
+        if start and end and (end - start).days > 366:
+            raise forms.ValidationError("The semester can't be longer than a year.")
+        return cleaned
