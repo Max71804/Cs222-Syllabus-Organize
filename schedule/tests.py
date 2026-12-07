@@ -1,4 +1,5 @@
-from datetime import date
+from datetime import date, timedelta
+from unittest.mock import patch
 
 from django.test import TestCase
 from django.urls import reverse
@@ -73,3 +74,44 @@ class ScheduleViewTests(TestCase):
         self.assertTrue(ScheduleItem.objects.filter(pk=self.item.pk).exists())
         self.client.post(url)
         self.assertFalse(ScheduleItem.objects.filter(pk=self.item.pk).exists())
+
+    @patch("schedule.views.timezone.localdate", return_value=date(2026, 11, 9))
+    def test_workload_and_conflicts_track_pending_deadlines(self, localdate):
+        today = localdate.return_value
+        other_course = Course.objects.create(code="CS357", name="Numerical Methods")
+        ScheduleItem.objects.create(
+            course=self.course, title="Midterm", date=today, type="exam"
+        )
+        response = self.client.post(
+            reverse("schedule:item_create"),
+            {
+                "course": other_course.pk,
+                "title": "Final project",
+                "date": today.isoformat(),
+                "type": "project",
+            },
+            follow=True,
+        )
+        self.assertEqual(response.context["workload_weeks"][0][0]["score"], 6)
+        self.assertContains(response, "2 major deadlines")
+        self.assertContains(response, "CS357 · Final project")
+        ScheduleItem.objects.create(
+            course=self.course,
+            title="Last day quiz",
+            date=today + timedelta(days=13),
+            type="quiz",
+        )
+        ScheduleItem.objects.create(
+            course=self.course,
+            title="Outside the window",
+            date=today + timedelta(days=14),
+            type="exam",
+        )
+        project = ScheduleItem.objects.get(type="project")
+        response = self.client.post(
+            reverse("schedule:item_toggle", args=[project.pk]), follow=True
+        )
+        weeks = response.context["workload_weeks"]
+        self.assertEqual([day["score"] for week in weeks for day in week],
+                         [3] + [0] * 12 + [2])
+        self.assertEqual(response.context["conflicts"], [])

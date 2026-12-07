@@ -27,6 +27,16 @@
     .inline { display: inline; }
     .inline button { font-size: .85rem; }
     .muted { color: #5d6979; }
+    .heatmap-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .3rem; padding: 0; list-style: none; }
+    .heatmap-day { padding: .55rem .15rem; border-radius: .35rem; text-align: center; font-size: .85rem; }
+    .heatmap-date, .heatmap-score { display: block; }
+    .heatmap-score { font-size: 1.1rem; font-weight: 700; }
+    .heat-0 { background: #eef2f7; }
+    .heat-1 { background: #d5e7fc; }
+    .heat-2 { background: #a9cdf6; }
+    .heat-3 { background: #235594; color: white; }
+    .warning-panel { border-left: .3rem solid #a66111; }
+    .warning-panel li + li { margin-top: .4rem; }
   </style>
 </head>
 <body>

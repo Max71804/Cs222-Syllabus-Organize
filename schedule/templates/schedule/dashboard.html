@@ -6,6 +6,7 @@
     <a class="button" href="{% url 'schedule:course_create' %}">Add course</a>
     <a class="button" href="{% url 'schedule:item_create' %}">Add schedule item</a>
   </nav>
+  {% include "schedule/workload.html" %}
   <section class="panel">
     <h3>Courses</h3>
     {% if courses %}
