@@ -27,12 +27,23 @@
     .inline { display: inline; }
     .inline button { font-size: .85rem; }
     .muted { color: #5d6979; }
+    .small { font-size: .8rem; }
+    .message { background: #dff3e6; color: #19603a; border-radius: .45rem; padding: .7rem 1rem; }
+    tr.flagged { background: #fffaf0; }
+    .review-table input[type=text] { width: 100%; min-width: 12rem; }
+    .badge { display: inline-block; border-radius: 1rem; padding: .1rem .55rem; font-size: .8rem; font-weight: 600; }
+    .badge-high { background: #dff3e6; color: #19603a; }
+    .badge-medium { background: #e8edf6; color: #1753a1; }
+    .badge-low { background: #fff1d6; color: #8a5300; }
+    .badge-needs_input { background: #fbe0e0; color: #a32121; }
+    .term-form p { display: inline-block; margin-right: 1rem; }
     .extracted { white-space: pre-wrap; background: #f6f8fc; border: 1px solid #dfe5ed; border-radius: .45rem; padding: 1rem; max-height: 60vh; overflow: auto; font-size: .9rem; }
   </style>
 </head>
 <body>
   <header><h1>Syllabus Schedule Organizer</h1></header>
   <main>
+    {% for message in messages %}<p class="message message-{{ message.tags }}">{{ message }}</p>{% endfor %}
     {% block content %}{% endblock %}
     <p class="muted">CS 222 prototype — local development only. Do not upload private student data.</p>
   </main>

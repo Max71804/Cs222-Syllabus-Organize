@@ -35,6 +35,8 @@ after cloning. Use `git branch -a` to see branch names.
 - Persist records with SQLite
 - Admin models registered (admin account optional)
 - Upload a PDF or DOCX syllabus for a course and view its extracted text (Docling). The first upload downloads Docling's layout models and can take a minute; the uploaded file is deleted after extraction and only the text is saved
+- Find dates and deadlines in an uploaded syllabus: enter the semester dates, review what was found with a confidence level for each, and add any of them as schedule items
+- Review page: edit every detected deadline in one table, check the ones to keep, and save them all at once (duplicates already on the schedule are skipped)
 
 ## Run checks
 

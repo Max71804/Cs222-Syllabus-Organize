@@ -59,3 +59,52 @@ class SyllabusUploadForm(forms.Form):
                 f"This doesn't look like a real {suffix[1:].upper()} file."
             )
         return upload
+
+
+class TermWindowForm(forms.Form):
+    """Semester dates used to work out years and check detected dates."""
+
+    term_start = forms.DateField(
+        label="Semester starts",
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        input_formats=["%Y-%m-%d"],
+    )
+    term_end = forms.DateField(
+        label="Semester ends",
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        input_formats=["%Y-%m-%d"],
+    )
+
+    def clean(self):
+        cleaned = super().clean()
+        start, end = cleaned.get("term_start"), cleaned.get("term_end")
+        if start and end and end < start:
+            raise forms.ValidationError("The semester must end after it starts.")
+        if start and end and (end - start).days > 366:
+            raise forms.ValidationError("The semester can't be longer than a year.")
+        return cleaned
+
+
+class ReviewItemForm(forms.Form):
+    """One detected deadline on the review page."""
+
+    include = forms.BooleanField(required=False, label="Save")
+    title = forms.CharField(max_length=200, required=False)
+    date = forms.DateField(
+        required=False,
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        input_formats=["%Y-%m-%d"],
+    )
+    type = forms.ChoiceField(choices=ScheduleItem.ItemType.choices)
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("include"):
+            if not cleaned.get("title", "").strip():
+                self.add_error("title", "Add a title or uncheck this row.")
+            if not cleaned.get("date"):
+                self.add_error("date", "Pick a date or uncheck this row.")
+        return cleaned
+
+
+ReviewFormSet = forms.formset_factory(ReviewItemForm, extra=0)

@@ -7,6 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from . import extraction
+from .deadlines import Confidence, Reason, TermWindow, detect_deadlines, guess_term
 from .extraction import ExtractionError, extract_text
 from .models import Course, ScheduleItem, Syllabus
 
@@ -221,3 +222,313 @@ class ExtractTextTests(TestCase):
             self.assertRaisesMessage(ExtractionError, "pip install"),
         ):
             extraction._get_converter()
+
+
+FALL_2026 = TermWindow(date(2026, 8, 24), date(2026, 12, 18))
+SPRING_2027 = TermWindow(date(2027, 1, 19), date(2027, 5, 14))
+
+# What Docling produced for a real test PDF: lines run together.
+MERGED_SYLLABUS = (
+    "MATH 241 - Calculus III - Fall 2026\nInstructor: Prof. Example Office hours: "
+    "Tue/Thu 2-3 PM Grading: Homework 20%, Quizzes 10%, Final 30% Schedule "
+    "Week 1 Aug 24 Vectors and the dot product Week 3 Sep 9 Quiz 1 Week 6 Sep 30 "
+    "Midterm 1 (in class) Week 10 Oct 28 Homework 8 due Dec 16 Final exam, 8-11 AM"
+)
+
+
+def detect_one(text, term=FALL_2026):
+    items = detect_deadlines(text, term)
+    assert len(items) == 1, items
+    return items[0]
+
+
+class DeadlineDetectionTests(TestCase):
+    def test_merged_docling_text(self):
+        items = detect_deadlines(MERGED_SYLLABUS, FALL_2026)
+        self.assertEqual(
+            [(i.date, i.title, i.type) for i in items],
+            [
+                (date(2026, 8, 24), "Vectors and the dot product", "other"),
+                (date(2026, 9, 9), "Quiz 1", "quiz"),
+                (date(2026, 9, 30), "Midterm 1 (in class)", "exam"),
+                (date(2026, 10, 28), "Homework 8 due", "assignment"),
+                (date(2026, 12, 16), "Final exam, 8-11 AM", "exam"),
+            ],
+        )
+        self.assertTrue(all(i.confidence == Confidence.MEDIUM for i in items))
+
+    def test_ignores_times_percentages_and_ranges(self):
+        text = "Office hours 2-3 PM, Tue/Thu. Homework is 20%. Read 10.5-10.7."
+        self.assertEqual(detect_deadlines(text, FALL_2026), [])
+
+    def test_year_comes_from_the_semester(self):
+        item = detect_one("Dec 16 Final exam")
+        self.assertEqual(item.date, date(2026, 12, 16))
+        spring = detect_one("Jan 20 First day of class", SPRING_2027)
+        self.assertEqual(spring.date, date(2027, 1, 20))
+
+    def test_month_name_forms(self):
+        self.assertEqual(
+            detect_one("Midterm: March 3", SPRING_2027).date, date(2027, 3, 3)
+        )
+        self.assertEqual(detect_one("Sept. 9 Quiz").date, date(2026, 9, 9))
+        self.assertEqual(
+            detect_one("February 2nd, 2027 Lab 1 due", SPRING_2027).date,
+            date(2027, 2, 2),
+        )
+
+    def test_parenthesized_date_keeps_clean_title(self):
+        self.assertEqual(detect_one("Midterm 2 (Nov 4)").title, "Midterm 2")
+
+    def test_title_before_date_when_nothing_follows(self):
+        item = detect_one("Midterm 2: Nov 4")
+        self.assertEqual(item.title, "Midterm 2")
+        self.assertEqual(item.type, "exam")
+
+    def test_matching_weekday_is_high_confidence(self):
+        item = detect_one("Mon 10/5 HW 3 due")
+        self.assertEqual(item.date, date(2026, 10, 5))
+        self.assertEqual(item.confidence, Confidence.HIGH)
+
+    def test_wrong_weekday_flags_stale_syllabus(self):
+        item = detect_one("Sun 10/5 HW 3 due")
+        self.assertIsNone(item.date)
+        self.assertEqual(item.confidence, Confidence.LOW)
+        self.assertEqual(item.reason, Reason.WEEKDAY_MISMATCH)
+        self.assertEqual(item.alternatives, [date(2026, 10, 5)])
+
+    def test_ambiguous_numeric_date_is_flagged(self):
+        item = detect_one("5/1 Project due", SPRING_2027)
+        self.assertEqual(item.date, date(2027, 5, 1))
+        self.assertEqual(item.confidence, Confidence.LOW)
+        self.assertEqual(item.reason, Reason.AMBIGUOUS_ORDER)
+        self.assertEqual(item.alternatives, [date(2027, 1, 5)])
+
+    def test_document_order_breaks_ties(self):
+        items = detect_deadlines("5/1 Project due\n20/1 Lab", SPRING_2027)
+        self.assertEqual(items[0].date, date(2027, 1, 5))
+        self.assertEqual(items[0].confidence, Confidence.MEDIUM)
+        self.assertEqual(items[1].date, date(2027, 1, 20))
+
+    def test_mixed_orders_are_flagged(self):
+        items = detect_deadlines("5/13 HW 1\n13/5 HW 2", SPRING_2027)
+        self.assertTrue(all(i.reason == Reason.ORDER_CONFLICT for i in items))
+        self.assertTrue(all(i.confidence == Confidence.LOW for i in items))
+
+    def test_only_one_valid_reading(self):
+        item = detect_one("13/5 Lab report", SPRING_2027)
+        self.assertEqual(item.date, date(2027, 5, 13))
+        self.assertEqual(item.confidence, Confidence.MEDIUM)
+
+    def test_outside_semester_needs_input(self):
+        item = detect_one("Jan 8 Reading")
+        self.assertIsNone(item.date)
+        self.assertEqual(item.confidence, Confidence.NEEDS_INPUT)
+        self.assertEqual(item.reason, Reason.OUTSIDE_TERM)
+
+    def test_explicit_old_year_needs_input(self):
+        item = detect_one("10/5/25 Midterm")
+        self.assertIsNone(item.date)
+        self.assertEqual(item.reason, Reason.OUTSIDE_TERM)
+
+    def test_iso_dates(self):
+        self.assertEqual(detect_one("2026-12-16 Final exam").date, date(2026, 12, 16))
+
+    def test_impossible_dates_are_skipped(self):
+        item = detect_one("Feb 30 Quiz", SPRING_2027)
+        self.assertIsNone(item.date)
+        self.assertEqual(item.alternatives, [])
+
+    def test_semester_across_new_year(self):
+        winter = TermWindow(date(2026, 12, 14), date(2027, 1, 15))
+        self.assertEqual(detect_one("Dec 20 Quiz", winter).date, date(2026, 12, 20))
+        self.assertEqual(detect_one("Jan 5 Exam", winter).date, date(2027, 1, 5))
+
+    def test_long_titles_are_shortened(self):
+        item = detect_one("Oct 5 " + "very long description " * 10)
+        self.assertLessEqual(len(item.title), 81)
+        self.assertTrue(item.title.endswith("…"))
+
+    def test_guess_term(self):
+        self.assertEqual(guess_term(date(2026, 9, 1)).start, date(2026, 8, 20))
+        self.assertEqual(guess_term(date(2027, 2, 1)).end, date(2027, 5, 20))
+
+    def test_term_must_end_after_start(self):
+        with self.assertRaises(ValueError):
+            TermWindow(date(2026, 12, 1), date(2026, 8, 1))
+
+
+class DeadlineDetectionViewTests(TestCase):
+    def setUp(self):
+        self.course = Course.objects.create(code="MATH 241", name="Calculus III")
+        self.syllabus = Syllabus.objects.create(
+            course=self.course,
+            original_filename="math.pdf",
+            extracted_text=MERGED_SYLLABUS + " Sat 10/4 Quiz 4",
+        )
+        self.url = reverse("schedule:syllabus_detail", args=[self.syllabus.pk])
+
+    def test_form_is_prefilled_with_a_guessed_semester(self):
+        response = self.client.get(self.url)
+        self.assertContains(response, "Find deadlines")
+        self.assertContains(response, 'name="term_start"')
+        self.assertNotContains(response, "Found ")
+
+    def test_shows_detected_deadlines(self):
+        response = self.client.get(
+            self.url, {"term_start": "2026-08-24", "term_end": "2026-12-18"}
+        )
+        self.assertContains(response, "Found <strong>6</strong> dates")
+        self.assertContains(response, "<strong>1</strong> of them needs")
+        self.assertContains(response, "Midterm 1 (in class)")
+        self.assertContains(response, "Wed, Dec 16, 2026")
+        self.assertContains(response, "may be from a previous year")
+        self.assertContains(response, "date=2026-12-16&amp;type=exam")
+
+    def test_invalid_semester_shows_error(self):
+        response = self.client.get(
+            self.url, {"term_start": "2026-12-18", "term_end": "2026-08-24"}
+        )
+        self.assertContains(response, "must end after it starts")
+        self.assertNotContains(response, "Found ")
+
+    def test_no_dates_found(self):
+        self.syllabus.extracted_text = "No dates in here."
+        self.syllabus.save()
+        response = self.client.get(
+            self.url, {"term_start": "2026-08-24", "term_end": "2026-12-18"}
+        )
+        self.assertContains(response, "No dates were found")
+
+    def test_add_link_prefills_item_form(self):
+        response = self.client.get(
+            reverse("schedule:item_create"),
+            {
+                "course": self.course.pk,
+                "title": "Final exam",
+                "date": "2026-12-16",
+                "type": "exam",
+            },
+        )
+        self.assertContains(response, 'value="Final exam"')
+        self.assertContains(response, 'value="2026-12-16"')
+        self.assertContains(response, '<option value="exam" selected>')
+
+
+REVIEW_TEXT = (
+    "Week 3 Sep 9 Quiz 1 Week 6 Sep 30 Midterm 1 (in class) "
+    "Sat 10/4 Quiz 4 Dec 16 Final exam"
+)
+
+
+class SyllabusReviewTests(TestCase):
+    def setUp(self):
+        self.course = Course.objects.create(code="MATH 241", name="Calculus III")
+        self.syllabus = Syllabus.objects.create(
+            course=self.course, original_filename="math.pdf", extracted_text=REVIEW_TEXT
+        )
+        self.url = (
+            reverse("schedule:syllabus_review", args=[self.syllabus.pk])
+            + "?term_start=2026-08-24&term_end=2026-12-18"
+        )
+
+    def post_rows(self, rows):
+        data = {
+            "form-TOTAL_FORMS": str(len(rows)),
+            "form-INITIAL_FORMS": str(len(rows)),
+        }
+        for i, row in enumerate(rows):
+            for key, value in row.items():
+                data[f"form-{i}-{key}"] = value
+        return self.client.post(self.url, data)
+
+    def row(self, title, day, item_type="other", include=True):
+        row = {"title": title, "date": day, "type": item_type}
+        if include:
+            row["include"] = "on"
+        return row
+
+    def test_detail_page_links_to_review(self):
+        response = self.client.get(
+            reverse("schedule:syllabus_detail", args=[self.syllabus.pk]),
+            {"term_start": "2026-08-24", "term_end": "2026-12-18"},
+        )
+        self.assertContains(response, "Review and save all")
+        self.assertContains(
+            response, "review/?term_start=2026-08-24&amp;term_end=2026-12-18"
+        )
+
+    def test_review_page_prefills_rows(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        forms = response.context["formset"].forms
+        self.assertEqual(
+            [f.initial["title"] for f in forms],
+            ["Quiz 1", "Midterm 1 (in class)", "Quiz 4", "Final exam"],
+        )
+        # The weekday mismatch on "Sat 10/4" leaves that row unchecked.
+        self.assertEqual(
+            [f.initial["include"] for f in forms], [True, True, False, True]
+        )
+        self.assertContains(response, 'class="flagged"', count=1)
+        self.assertContains(response, "Other possible date: Oct 4, 2026")
+
+    def test_saves_checked_rows_with_edits(self):
+        response = self.post_rows(
+            [
+                self.row("Quiz 1", "2026-09-09", "quiz"),
+                self.row("Midterm 1", "2026-10-01", "exam"),  # edited
+                self.row("Quiz 4", "", "quiz", include=False),
+                self.row("Final exam", "2026-12-16", "exam", include=False),
+            ]
+        )
+        self.assertRedirects(
+            response, reverse("schedule:dashboard"), fetch_redirect_response=False
+        )
+        self.assertEqual(
+            list(
+                ScheduleItem.objects.order_by("date").values_list(
+                    "title", "date", "type", "course"
+                )
+            ),
+            [
+                ("Quiz 1", date(2026, 9, 9), "quiz", self.course.pk),
+                ("Midterm 1", date(2026, 10, 1), "exam", self.course.pk),
+            ],
+        )
+        dashboard = self.client.get(reverse("schedule:dashboard"))
+        self.assertContains(dashboard, "Added 2 items to your schedule.")
+
+    def test_checked_row_needs_title_and_date(self):
+        response = self.post_rows([self.row("  ", "", "quiz")])
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Add a title or uncheck this row.")
+        self.assertContains(response, "Pick a date or uncheck this row.")
+        self.assertFalse(ScheduleItem.objects.exists())
+
+    def test_duplicates_are_skipped(self):
+        ScheduleItem.objects.create(
+            course=self.course, title="Quiz 1", date=date(2026, 9, 9), type="quiz"
+        )
+        self.post_rows(
+            [
+                self.row("Quiz 1", "2026-09-09", "quiz"),
+                self.row("Final exam", "2026-12-16", "exam"),
+            ]
+        )
+        self.assertEqual(ScheduleItem.objects.count(), 2)
+        dashboard = self.client.get(reverse("schedule:dashboard"))
+        self.assertContains(dashboard, "Added 1 item to your schedule.")
+        self.assertContains(dashboard, "Skipped 1 already on your schedule.")
+
+    def test_missing_semester_redirects_to_detail(self):
+        url = reverse("schedule:syllabus_review", args=[self.syllabus.pk])
+        response = self.client.get(url)
+        self.assertRedirects(
+            response, reverse("schedule:syllabus_detail", args=[self.syllabus.pk])
+        )
+
+    def test_no_dates_found(self):
+        self.syllabus.extracted_text = "Nothing here."
+        self.syllabus.save()
+        self.assertContains(self.client.get(self.url), "No dates were found")
