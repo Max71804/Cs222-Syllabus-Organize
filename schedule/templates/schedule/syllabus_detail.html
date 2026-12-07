@@ -1,0 +1,62 @@
+{% extends "schedule/base.html" %}
+{% block content %}
+  <section class="panel">
+    <h2>{{ syllabus.original_filename }}</h2>
+    <p class="muted">{{ syllabus.course }} · uploaded {{ syllabus.uploaded_at|date:"M j, Y g:i A" }}</p>
+    <nav class="actions">
+      <a class="button secondary" href="{% url 'schedule:syllabus_delete' syllabus.pk %}">Delete syllabus</a>
+      <a class="button secondary" href="{% url 'schedule:dashboard' %}">Back to schedule</a>
+    </nav>
+  </section>
+
+  <section class="panel">
+    <h3>Find deadlines</h3>
+    <p class="muted">Syllabi often leave out the year, so tell us when the semester runs. Dates outside it are flagged instead of guessed.</p>
+    <form method="get" class="term-form">
+      {{ term_form.non_field_errors }}
+      {{ term_form.as_p }}
+      <button type="submit">Find deadlines</button>
+    </form>
+
+    {% if detected is not None %}
+      {% if detected %}
+        <p>Found <strong>{{ detected|length }}</strong> date{{ detected|length|pluralize }}{% if needs_review %}, <strong>{{ needs_review }}</strong> of them need{{ needs_review|pluralize:"s," }} a closer look{% endif %}. Review them all at once, or click <em>Add</em> to add just one.</p>
+        <p><a class="button" href="{% url 'schedule:syllabus_review' syllabus.pk %}?term_start={{ term_form.cleaned_data.term_start|date:'Y-m-d' }}&amp;term_end={{ term_form.cleaned_data.term_end|date:'Y-m-d' }}">Review and save all</a></p>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Date</th><th>Item</th><th>Type</th><th>Confidence</th><th>Found as</th><th></th></tr></thead>
+            <tbody>
+            {% for item in detected %}
+              <tr>
+                <td>
+                  {% if item.date %}{{ item.date|date:"D, M j, Y" }}{% else %}<span class="muted">Unknown</span>{% endif %}
+                  {% if item.alternatives %}<div class="muted small">or {% for alt in item.alternatives %}{{ alt|date:"M j, Y" }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+                </td>
+                <td>{{ item.title }}</td>
+                <td>{{ item.type|capfirst }}</td>
+                <td>
+                  <span class="badge badge-{{ item.confidence.value }}">{{ item.confidence.value|cut:"_input"|capfirst }}</span>
+                  {% if item.reason %}<div class="muted small">{{ item.reason.value }}</div>{% endif %}
+                </td>
+                <td><code>{{ item.raw }}</code></td>
+                <td>
+                  {% if item.date %}
+                    <a href="{% url 'schedule:item_create' %}?course={{ syllabus.course.pk }}&amp;title={{ item.title|urlencode }}&amp;date={{ item.date|date:'Y-m-d' }}&amp;type={{ item.type }}">Add</a>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p>No dates were found in this syllabus. You can still add items by hand.</p>
+      {% endif %}
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <h3>Extracted text</h3>
+    <pre class="extracted">{{ syllabus.extracted_text }}</pre>
+  </section>
+{% endblock %}

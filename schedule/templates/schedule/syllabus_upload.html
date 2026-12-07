@@ -1,0 +1,19 @@
+{% extends "schedule/base.html" %}
+{% block content %}
+  <section class="panel">
+    <h2>Upload syllabus</h2>
+    {% if has_courses %}
+      <p class="muted">Upload a PDF or DOCX syllabus to pull out its text. Reading a file can take up to a minute, and the first upload after starting the app takes longer while the text-extraction models load.</p>
+      <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">Upload and extract text</button>
+        <a class="button secondary" href="{% url 'schedule:dashboard' %}">Cancel</a>
+      </form>
+      <p class="muted">Your file is deleted right after its text is extracted. Only the text is saved.</p>
+    {% else %}
+      <p>Add a course first, then upload its syllabus.</p>
+      <a class="button" href="{% url 'schedule:course_create' %}">Add course</a>
+    {% endif %}
+  </section>
+{% endblock %}
