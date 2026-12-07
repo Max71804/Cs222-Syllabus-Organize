@@ -16,6 +16,14 @@ from .models import Course, ScheduleItem, Syllabus
 
 
 def dashboard(request):
+    courses = Course.objects.all()
+    items = ScheduleItem.objects.select_related("course")
+    selected_course = None
+    course_param = request.GET.get("course", "")
+    if course_param.isdigit():
+        selected_course = courses.filter(pk=int(course_param)).first()
+    if selected_course is not None:
+        items = items.filter(course=selected_course)
     return render(
         request,
         "schedule/dashboard.html",
