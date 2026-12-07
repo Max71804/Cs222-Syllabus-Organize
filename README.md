@@ -1,7 +1,7 @@
 # Syllabus Schedule Organizer
 
 **CS 222 — Software Design Project**  
-**Team:** Max Situ and Mihir Dharmadhikari  
+**Team:** Max Situ, Mihir Dharmadhikari, and Sriram Natarajan  
 **Status:** Early development — Django starter added; syllabus parsing is planned
 
 ## Overview
@@ -70,6 +70,8 @@ Upload syllabus (PDF or DOCX)
       Persist changes
 ```
 
+See [docs/architecture.md](docs/architecture.md) for component, data model, request flow, and URL route diagrams.
+
 The proposed data model includes **Course** and **ScheduleItem**, with schedule-item fields such as title, date, type, course, and completion status. The parser will aim to return structured records containing `title`, `date`, `type`, and `course`.
 
 ## Development Roadmap
@@ -93,7 +95,7 @@ We plan to use **pytest** for parser, model, schedule-management, and integratio
 
 Python code will follow **PEP 8**, with **Black** for formatting and **Ruff** for linting. Meaningful changes will go through GitHub pull requests, testing, and peer review.
 
-Both team members will contribute to testing, documentation, and the final presentation. Specific ownership of frontend/parsing/assignment management versus backend/database/conflict detection will be finalized during project planning.
+All team members will contribute to testing, documentation, and the final presentation. Specific ownership of frontend/parsing/assignment management versus backend/database/conflict detection, along with Sriram's role, will be finalized during project planning.
 
 ## Risks and Considerations
 
@@ -126,12 +128,10 @@ Run tests with `python manage.py test`.
 does not yet have user authentication or secure document handling. Do not
 upload private academic data or deploy it publicly.
 
-## Additional Notes
-We are currently in the process of acquiring another teammate for this project.
-
 ## Authors
 
 - **Max Situ**
 - **Mihir Dharmadhikari**
+- **Sriram Natarajan**
 
 Developed as a CS 222 course project.

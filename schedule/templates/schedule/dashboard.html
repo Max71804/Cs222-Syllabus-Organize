@@ -10,13 +10,32 @@
   <section class="panel">
     <h3>Courses</h3>
     {% if courses %}
-      <ul>{% for course in courses %}<li>{{ course.code }} — {{ course.name }}</li>{% endfor %}</ul>
+      <ul>
+        {% for course in courses %}
+          <li>
+            <a href="?course={{ course.pk }}"{% if selected_course == course %} aria-current="true"{% endif %}>{{ course.code }}</a> — {{ course.name }}
+          </li>
+        {% endfor %}
+      </ul>
     {% else %}
       <p>No courses yet. Add your first course above.</p>
     {% endif %}
   </section>
   <section class="panel">
-    <h3>Schedule items</h3>
+    <h3>Schedule items{% if selected_course %} for {{ selected_course.code }}{% endif %}</h3>
+    {% if courses %}
+      <form class="filter-form" method="get">
+        <label for="course-filter">Course</label>
+        <select id="course-filter" name="course" onchange="this.form.submit()">
+          <option value="">All courses</option>
+          {% for course in courses %}
+            <option value="{{ course.pk }}"{% if selected_course == course %} selected{% endif %}>{{ course.code }}</option>
+          {% endfor %}
+        </select>
+        <noscript><button class="secondary" type="submit">Filter</button></noscript>
+        {% if selected_course %}<a href="{% url 'schedule:dashboard' %}">Show all</a>{% endif %}
+      </form>
+    {% endif %}
     {% if items %}
       <div class="table-scroll">
         <table>
@@ -43,7 +62,11 @@
         </table>
       </div>
     {% else %}
-      <p>No schedule items yet. Add one to get started.</p>
+      {% if selected_course %}
+        <p>No schedule items for {{ selected_course.code }} yet.</p>
+      {% else %}
+        <p>No schedule items yet. Add one to get started.</p>
+      {% endif %}
     {% endif %}
   </section>
 {% endblock %}
