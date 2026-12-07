@@ -413,3 +413,122 @@ class DeadlineDetectionViewTests(TestCase):
         self.assertContains(response, 'value="Final exam"')
         self.assertContains(response, 'value="2026-12-16"')
         self.assertContains(response, '<option value="exam" selected>')
+
+
+REVIEW_TEXT = (
+    "Week 3 Sep 9 Quiz 1 Week 6 Sep 30 Midterm 1 (in class) "
+    "Sat 10/4 Quiz 4 Dec 16 Final exam"
+)
+
+
+class SyllabusReviewTests(TestCase):
+    def setUp(self):
+        self.course = Course.objects.create(code="MATH 241", name="Calculus III")
+        self.syllabus = Syllabus.objects.create(
+            course=self.course, original_filename="math.pdf", extracted_text=REVIEW_TEXT
+        )
+        self.url = (
+            reverse("schedule:syllabus_review", args=[self.syllabus.pk])
+            + "?term_start=2026-08-24&term_end=2026-12-18"
+        )
+
+    def post_rows(self, rows):
+        data = {
+            "form-TOTAL_FORMS": str(len(rows)),
+            "form-INITIAL_FORMS": str(len(rows)),
+        }
+        for i, row in enumerate(rows):
+            for key, value in row.items():
+                data[f"form-{i}-{key}"] = value
+        return self.client.post(self.url, data)
+
+    def row(self, title, day, item_type="other", include=True):
+        row = {"title": title, "date": day, "type": item_type}
+        if include:
+            row["include"] = "on"
+        return row
+
+    def test_detail_page_links_to_review(self):
+        response = self.client.get(
+            reverse("schedule:syllabus_detail", args=[self.syllabus.pk]),
+            {"term_start": "2026-08-24", "term_end": "2026-12-18"},
+        )
+        self.assertContains(response, "Review and save all")
+        self.assertContains(
+            response, "review/?term_start=2026-08-24&amp;term_end=2026-12-18"
+        )
+
+    def test_review_page_prefills_rows(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        forms = response.context["formset"].forms
+        self.assertEqual(
+            [f.initial["title"] for f in forms],
+            ["Quiz 1", "Midterm 1 (in class)", "Quiz 4", "Final exam"],
+        )
+        # The weekday mismatch on "Sat 10/4" leaves that row unchecked.
+        self.assertEqual(
+            [f.initial["include"] for f in forms], [True, True, False, True]
+        )
+        self.assertContains(response, 'class="flagged"', count=1)
+        self.assertContains(response, "Other possible date: Oct 4, 2026")
+
+    def test_saves_checked_rows_with_edits(self):
+        response = self.post_rows(
+            [
+                self.row("Quiz 1", "2026-09-09", "quiz"),
+                self.row("Midterm 1", "2026-10-01", "exam"),  # edited
+                self.row("Quiz 4", "", "quiz", include=False),
+                self.row("Final exam", "2026-12-16", "exam", include=False),
+            ]
+        )
+        self.assertRedirects(
+            response, reverse("schedule:dashboard"), fetch_redirect_response=False
+        )
+        self.assertEqual(
+            list(
+                ScheduleItem.objects.order_by("date").values_list(
+                    "title", "date", "type", "course"
+                )
+            ),
+            [
+                ("Quiz 1", date(2026, 9, 9), "quiz", self.course.pk),
+                ("Midterm 1", date(2026, 10, 1), "exam", self.course.pk),
+            ],
+        )
+        dashboard = self.client.get(reverse("schedule:dashboard"))
+        self.assertContains(dashboard, "Added 2 items to your schedule.")
+
+    def test_checked_row_needs_title_and_date(self):
+        response = self.post_rows([self.row("  ", "", "quiz")])
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Add a title or uncheck this row.")
+        self.assertContains(response, "Pick a date or uncheck this row.")
+        self.assertFalse(ScheduleItem.objects.exists())
+
+    def test_duplicates_are_skipped(self):
+        ScheduleItem.objects.create(
+            course=self.course, title="Quiz 1", date=date(2026, 9, 9), type="quiz"
+        )
+        self.post_rows(
+            [
+                self.row("Quiz 1", "2026-09-09", "quiz"),
+                self.row("Final exam", "2026-12-16", "exam"),
+            ]
+        )
+        self.assertEqual(ScheduleItem.objects.count(), 2)
+        dashboard = self.client.get(reverse("schedule:dashboard"))
+        self.assertContains(dashboard, "Added 1 item to your schedule.")
+        self.assertContains(dashboard, "Skipped 1 already on your schedule.")
+
+    def test_missing_semester_redirects_to_detail(self):
+        url = reverse("schedule:syllabus_review", args=[self.syllabus.pk])
+        response = self.client.get(url)
+        self.assertRedirects(
+            response, reverse("schedule:syllabus_detail", args=[self.syllabus.pk])
+        )
+
+    def test_no_dates_found(self):
+        self.syllabus.extracted_text = "Nothing here."
+        self.syllabus.save()
+        self.assertContains(self.client.get(self.url), "No dates were found")

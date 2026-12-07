@@ -83,3 +83,28 @@ class TermWindowForm(forms.Form):
         if start and end and (end - start).days > 366:
             raise forms.ValidationError("The semester can't be longer than a year.")
         return cleaned
+
+
+class ReviewItemForm(forms.Form):
+    """One detected deadline on the review page."""
+
+    include = forms.BooleanField(required=False, label="Save")
+    title = forms.CharField(max_length=200, required=False)
+    date = forms.DateField(
+        required=False,
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        input_formats=["%Y-%m-%d"],
+    )
+    type = forms.ChoiceField(choices=ScheduleItem.ItemType.choices)
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("include"):
+            if not cleaned.get("title", "").strip():
+                self.add_error("title", "Add a title or uncheck this row.")
+            if not cleaned.get("date"):
+                self.add_error("date", "Pick a date or uncheck this row.")
+        return cleaned
+
+
+ReviewFormSet = forms.formset_factory(ReviewItemForm, extra=0)
