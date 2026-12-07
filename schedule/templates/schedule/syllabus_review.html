@@ -1,0 +1,43 @@
+{% extends "schedule/base.html" %}
+{% block content %}
+  <section class="panel">
+    <h2>Review deadlines</h2>
+    <p class="muted">{{ syllabus.original_filename }} · {{ syllabus.course }} · semester {{ term.start|date:"M j, Y" }} – {{ term.end|date:"M j, Y" }}</p>
+    {% if rows %}
+      <p>Fix anything that looks wrong, check the rows you want, then save. Rows we weren't sure about are highlighted and left unchecked.</p>
+      <form method="post">
+        {% csrf_token %}
+        {{ formset.management_form }}
+        {{ formset.non_form_errors }}
+        <div class="table-scroll">
+          <table class="review-table">
+            <thead><tr><th>Save</th><th>Title</th><th>Date</th><th>Type</th><th>Notes</th></tr></thead>
+            <tbody>
+            {% for form, item in rows %}
+              <tr{% if item.confidence.value == "low" or item.confidence.value == "needs_input" %} class="flagged"{% endif %}>
+                <td>{{ form.include }}</td>
+                <td>{{ form.title }}{{ form.title.errors }}</td>
+                <td>{{ form.date }}{{ form.date.errors }}</td>
+                <td>{{ form.type }}</td>
+                <td>
+                  <span class="badge badge-{{ item.confidence.value }}">{{ item.confidence.value|cut:"_input"|capfirst }}</span>
+                  {% if item.reason %}<div class="muted small">{{ item.reason.value }}</div>{% endif %}
+                  {% if item.alternatives %}<div class="muted small">Other possible date{{ item.alternatives|length|pluralize }}: {% for alt in item.alternatives %}{{ alt|date:"M j, Y" }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+                  <div class="muted small">Found as <code>{{ item.raw }}</code></div>
+                </td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p>
+          <button type="submit">Save checked items</button>
+          <a class="button secondary" href="{% url 'schedule:syllabus_detail' syllabus.pk %}">Cancel</a>
+        </p>
+      </form>
+    {% else %}
+      <p>No dates were found in this syllabus.</p>
+      <a class="button secondary" href="{% url 'schedule:syllabus_detail' syllabus.pk %}">Back</a>
+    {% endif %}
+  </section>
+{% endblock %}

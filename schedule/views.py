@@ -20,9 +20,9 @@ def dashboard(request):
         request,
         "schedule/dashboard.html",
         {
-            "courses": courses,
-            "items": items,
-            "selected_course": selected_course,
+            "courses": Course.objects.all(),
+            "items": ScheduleItem.objects.select_related("course"),
+            "syllabi": Syllabus.objects.select_related("course")[:5],
         },
     )
 
@@ -37,8 +37,15 @@ def course_create(request):
     )
 
 
+ITEM_PREFILL_FIELDS = ("course", "title", "date", "type")
+
+
 def item_create(request):
-    form = ScheduleItemForm(request.POST or None)
+    # Detected deadlines link here with their details in the query string.
+    initial = {
+        name: request.GET[name] for name in ITEM_PREFILL_FIELDS if name in request.GET
+    }
+    form = ScheduleItemForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         form.save()
         return redirect("schedule:dashboard")

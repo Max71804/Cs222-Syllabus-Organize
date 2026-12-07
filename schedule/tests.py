@@ -1,5 +1,6 @@
 from datetime import date, datetime, timedelta, timezone
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
 from icalendar import Calendar

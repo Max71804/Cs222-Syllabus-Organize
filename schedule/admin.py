@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Course, ScheduleItem
+from .models import Course, ScheduleItem, Syllabus
 
 
 @admin.register(Course)
@@ -14,3 +14,9 @@ class ScheduleItemAdmin(admin.ModelAdmin):
     list_display = ("title", "course", "date", "type", "completed")
     list_filter = ("course", "type", "completed")
     search_fields = ("title",)
+
+
+@admin.register(Syllabus)
+class SyllabusAdmin(admin.ModelAdmin):
+    list_display = ("original_filename", "course", "uploaded_at")
+    list_filter = ("course",)

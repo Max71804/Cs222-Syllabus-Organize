@@ -21,6 +21,16 @@
       <p>No courses yet. Add your first course above.</p>
     {% endif %}
   </section>
+  {% if syllabi %}
+  <section class="panel">
+    <h3>Uploaded syllabi</h3>
+    <ul>
+      {% for syllabus in syllabi %}
+        <li><a href="{% url 'schedule:syllabus_detail' syllabus.pk %}">{{ syllabus.original_filename }}</a> — {{ syllabus.course.code }}, {{ syllabus.uploaded_at|date:"M j, Y" }}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
   <section class="panel">
     <h3>Schedule items{% if selected_course %} for {{ selected_course.code }}{% endif %}</h3>
     {% if courses %}

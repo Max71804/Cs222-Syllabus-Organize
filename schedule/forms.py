@@ -1,5 +1,8 @@
+from pathlib import Path
+
 from django import forms
 
+from .extraction import ALLOWED_EXTENSIONS
 from .models import Course, ScheduleItem
 
 
