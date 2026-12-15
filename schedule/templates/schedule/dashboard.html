@@ -8,6 +8,7 @@
     <a class="button" href="{% url 'schedule:syllabus_upload' %}">Upload syllabus</a>
     <a class="button secondary" href="{% url 'schedule:calendar_export' %}">Export to calendar</a>
   </nav>
+  {% include "schedule/workload.html" %}
   <section class="panel">
     <h3>Courses</h3>
     {% if courses %}

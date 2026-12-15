@@ -1,7 +1,11 @@
+from collections import defaultdict
+from datetime import timedelta
+
 from django.contrib import messages
 from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .calendar_export import build_calendar
@@ -17,6 +21,15 @@ from .forms import (
 )
 from .models import Course, ScheduleItem, Syllabus
 
+WORKLOAD_WEIGHTS = {
+    ScheduleItem.ItemType.ASSIGNMENT: 1,
+    ScheduleItem.ItemType.QUIZ: 2,
+    ScheduleItem.ItemType.EXAM: 3,
+    ScheduleItem.ItemType.PROJECT: 3,
+}
+MAJOR_TYPES = {ScheduleItem.ItemType.EXAM, ScheduleItem.ItemType.PROJECT}
+LOOKAHEAD_DAYS = 14
+
 
 def dashboard(request):
     courses = Course.objects.all()
@@ -27,12 +40,37 @@ def dashboard(request):
         selected_course = courses.filter(pk=int(course_param)).first()
     if selected_course is not None:
         items = items.filter(course=selected_course)
+    today = timezone.localdate()
+    dates = [today + timedelta(days=offset) for offset in range(LOOKAHEAD_DAYS)]
+    deadlines = defaultdict(list)
+    # The heatmap and conflict warnings follow the course filter too.
+    for item in items:
+        if (
+            not item.completed
+            and today <= item.date <= dates[-1]
+            and item.type in WORKLOAD_WEIGHTS
+        ):
+            deadlines[item.date].append(item)
+
+    days = []
+    conflicts = []
+    for day in dates:
+        due = deadlines[day]
+        score = sum(WORKLOAD_WEIGHTS[item.type] for item in due)
+        days.append({"date": day, "score": score, "level": min(score, 3), "items": due})
+        major = [item for item in due if item.type in MAJOR_TYPES]
+        if len(major) > 1:
+            conflicts.append({"date": day, "items": major})
+
     return render(
         request,
         "schedule/dashboard.html",
         {
             "courses": Course.objects.all(),
-            "items": ScheduleItem.objects.select_related("course"),
+            "items": items,
+            "selected_course": selected_course,
+            "workload_weeks": [days[:7], days[7:]],
+            "conflicts": conflicts,
             "syllabi": Syllabus.objects.select_related("course")[:5],
         },
     )

@@ -16,6 +16,7 @@ class ScheduleItem(models.Model):
     class ItemType(models.TextChoices):
         ASSIGNMENT = "assignment", "Assignment"
         EXAM = "exam", "Exam"
+        PROJECT = "project", "Project"
         QUIZ = "quiz", "Quiz"
         CLASS = "class", "Class meeting"
         OTHER = "other", "Other"

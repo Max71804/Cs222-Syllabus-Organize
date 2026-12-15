@@ -1,6 +1,7 @@
 from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest import mock
+from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
@@ -81,6 +82,48 @@ class ScheduleViewTests(TestCase):
         self.assertTrue(ScheduleItem.objects.filter(pk=self.item.pk).exists())
         self.client.post(url)
         self.assertFalse(ScheduleItem.objects.filter(pk=self.item.pk).exists())
+
+    @patch("schedule.views.timezone.localdate", return_value=date(2026, 11, 9))
+    def test_workload_and_conflicts_track_pending_deadlines(self, localdate):
+        today = localdate.return_value
+        other_course = Course.objects.create(code="CS357", name="Numerical Methods")
+        ScheduleItem.objects.create(
+            course=self.course, title="Midterm", date=today, type="exam"
+        )
+        response = self.client.post(
+            reverse("schedule:item_create"),
+            {
+                "course": other_course.pk,
+                "title": "Final project",
+                "date": today.isoformat(),
+                "type": "project",
+            },
+            follow=True,
+        )
+        self.assertEqual(response.context["workload_weeks"][0][0]["score"], 6)
+        self.assertContains(response, "2 major deadlines")
+        self.assertContains(response, "CS357 · Final project")
+        ScheduleItem.objects.create(
+            course=self.course,
+            title="Last day quiz",
+            date=today + timedelta(days=13),
+            type="quiz",
+        )
+        ScheduleItem.objects.create(
+            course=self.course,
+            title="Outside the window",
+            date=today + timedelta(days=14),
+            type="exam",
+        )
+        project = ScheduleItem.objects.get(type="project")
+        response = self.client.post(
+            reverse("schedule:item_toggle", args=[project.pk]), follow=True
+        )
+        weeks = response.context["workload_weeks"]
+        self.assertEqual(
+            [day["score"] for week in weeks for day in week], [3] + [0] * 12 + [2]
+        )
+        self.assertEqual(response.context["conflicts"], [])
 
 
 PDF_BYTES = b"%PDF-1.4 fake pdf body"
@@ -674,3 +717,45 @@ class CalendarExportViewTests(TestCase):
     def test_invalid_reminder_returns_400(self):
         response = self.download(reminder_days="abc")
         self.assertEqual(response.status_code, 400)
+
+
+class DashboardCourseFilterTests(TestCase):
+    def setUp(self):
+        self.cs = Course.objects.create(code="CS 222", name="Software Design Lab")
+        self.math = Course.objects.create(code="MATH 241", name="Calculus III")
+        ScheduleItem.objects.create(
+            course=self.cs,
+            title="CS project",
+            date=date(2026, 10, 1),
+            type="assignment",
+        )
+        ScheduleItem.objects.create(
+            course=self.math, title="Math midterm", date=date(2026, 10, 2), type="exam"
+        )
+
+    def test_no_filter_shows_all_items(self):
+        response = self.client.get(reverse("schedule:dashboard"))
+        self.assertEqual(len(response.context["items"]), 2)
+        self.assertIsNone(response.context["selected_course"])
+
+    def test_filter_shows_only_that_course(self):
+        response = self.client.get(
+            reverse("schedule:dashboard"), {"course": self.math.pk}
+        )
+        self.assertEqual(response.context["selected_course"], self.math)
+        self.assertEqual([i.title for i in response.context["items"]], ["Math midterm"])
+        self.assertContains(response, "Schedule items for MATH 241")
+        self.assertNotContains(response, "CS project")
+        self.assertContains(response, "Show all")
+
+    def test_bad_or_unknown_course_falls_back_to_all(self):
+        for value in ["abc", "-1", "9999", ""]:
+            response = self.client.get(reverse("schedule:dashboard"), {"course": value})
+            self.assertEqual(response.status_code, 200)
+            self.assertIsNone(response.context["selected_course"])
+            self.assertEqual(len(response.context["items"]), 2)
+
+    def test_filtered_empty_state(self):
+        empty = Course.objects.create(code="PHYS 211", name="Mechanics")
+        response = self.client.get(reverse("schedule:dashboard"), {"course": empty.pk})
+        self.assertContains(response, "No schedule items for PHYS 211 yet.")

@@ -1,0 +1,30 @@
+<section class="panel" aria-labelledby="workload-heading">
+  <h3 id="workload-heading">Workload over the next 14 days</h3>
+  <p class="muted">Pending assignments count for 1 point, quizzes for 2, and exams and projects for 3 each.</p>
+  {% for week in workload_weeks %}
+    <ul class="heatmap-week" aria-label="Week {{ forloop.counter }}">
+      {% for day in week %}
+        <li class="heatmap-day heat-{{ day.level }}"{% if day.items %} title="{% for item in day.items %}{{ item.course.code }} · {{ item.title }}{% if not forloop.last %}, {% endif %}{% endfor %}"{% endif %}>
+          <time class="heatmap-date" datetime="{{ day.date|date:'Y-m-d' }}">{{ day.date|date:"M j" }}</time>
+          <span class="heatmap-score">{{ day.score }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endfor %}
+</section>
+
+<section class="panel{% if conflicts %} warning-panel{% endif %}" aria-labelledby="conflicts-heading">
+  <h3 id="conflicts-heading">Exam and project conflicts</h3>
+  {% if conflicts %}
+    {% for conflict in conflicts %}
+      <h4>{{ conflict.date|date:"l, M j" }} · {{ conflict.items|length }} major deadlines</h4>
+      <ul>
+        {% for item in conflict.items %}
+          <li><a href="{% url 'schedule:item_edit' item.pk %}">{{ item.course.code }} · {{ item.title }}</a> ({{ item.get_type_display }})</li>
+        {% endfor %}
+      </ul>
+    {% endfor %}
+  {% else %}
+    <p>No days with multiple pending exams or projects in the next 14 days.</p>
+  {% endif %}
+</section>
