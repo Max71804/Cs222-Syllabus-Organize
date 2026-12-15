@@ -25,7 +25,8 @@ class ScheduleViewTests(TestCase):
             type=ScheduleItem.ItemType.ASSIGNMENT,
         )
 
-    def test_dashboard_shows_course_and_item(self):
+    @patch("schedule.views.timezone.localdate", return_value=date(2026, 11, 1))
+    def test_dashboard_shows_course_and_item(self, localdate):
         response = self.client.get(reverse("schedule:dashboard"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "CS222")
@@ -106,13 +107,13 @@ class ScheduleViewTests(TestCase):
         ScheduleItem.objects.create(
             course=self.course,
             title="Last day quiz",
-            date=today + timedelta(days=13),
+            date=today + timedelta(days=27),
             type="quiz",
         )
         ScheduleItem.objects.create(
             course=self.course,
             title="Outside the window",
-            date=today + timedelta(days=14),
+            date=today + timedelta(days=28),
             type="exam",
         )
         project = ScheduleItem.objects.get(type="project")
@@ -121,7 +122,7 @@ class ScheduleViewTests(TestCase):
         )
         weeks = response.context["workload_weeks"]
         self.assertEqual(
-            [day["score"] for week in weeks for day in week], [3] + [0] * 12 + [2]
+            [day["score"] for week in weeks for day in week], [3] + [0] * 26 + [2]
         )
         self.assertEqual(response.context["conflicts"], [])
 
@@ -777,11 +778,14 @@ class DashboardCourseFilterTests(TestCase):
         ScheduleItem.objects.create(
             course=self.cs,
             title="CS project",
-            date=date(2026, 10, 1),
+            date=date.today() + timedelta(days=30),
             type="assignment",
         )
         ScheduleItem.objects.create(
-            course=self.math, title="Math midterm", date=date(2026, 10, 2), type="exam"
+            course=self.math,
+            title="Math midterm",
+            date=date.today() + timedelta(days=31),
+            type="exam",
         )
 
     def test_no_filter_shows_all_items(self):
@@ -824,3 +828,95 @@ class HomePageTests(TestCase):
     def test_home_and_schedule_have_their_own_urls(self):
         self.assertEqual(reverse("schedule:home"), "/")
         self.assertEqual(reverse("schedule:dashboard"), "/schedule/")
+
+
+class LoadSampleDataTests(TestCase):
+    def test_adds_courses_and_items_once(self):
+        from django.core.management import call_command
+
+        call_command("load_sample_data", verbosity=0)
+        courses, items = Course.objects.count(), ScheduleItem.objects.count()
+        self.assertEqual(courses, 11)
+        self.assertGreaterEqual(items, 300)
+        self.assertFalse(
+            ScheduleItem.objects.filter(date__week_day__in=[1, 7]).exists()
+        )
+        today = date.today()
+        self.assertTrue(ScheduleItem.objects.filter(date__gt=today).exists())
+        self.assertFalse(
+            ScheduleItem.objects.filter(date__gte=today, completed=True).exists()
+        )
+
+        call_command("load_sample_data", verbosity=0)
+        self.assertEqual(Course.objects.count(), courses)
+        self.assertEqual(ScheduleItem.objects.count(), items)
+
+
+@patch("schedule.views.timezone.localdate", return_value=date(2026, 11, 10))
+class DashboardPastAndUpcomingTests(TestCase):
+    def setUp(self):
+        self.course = Course.objects.create(code="CS 222", name="Software Design Lab")
+        self.other = Course.objects.create(code="MATH 241", name="Calculus III")
+        for title, day, course in [
+            ("Old quiz", date(2026, 10, 1), self.course),
+            ("Yesterday homework", date(2026, 11, 9), self.course),
+            ("Due today", date(2026, 11, 10), self.course),
+            ("Next exam", date(2026, 11, 20), self.course),
+            ("Math past", date(2026, 11, 2), self.other),
+        ]:
+            ScheduleItem.objects.create(course=course, title=title, date=day)
+        self.url = reverse("schedule:dashboard")
+
+    def titles(self, **params):
+        return [
+            item.title for item in self.client.get(self.url, params).context["items"]
+        ]
+
+    def test_default_view_is_today_and_later_soonest_first(self, localdate):
+        response = self.client.get(self.url)
+        self.assertEqual(response.context["view"], "upcoming")
+        self.assertEqual(self.titles(), ["Due today", "Next exam"])
+        self.assertContains(response, "Current and upcoming")
+        self.assertContains(response, "Past items")
+        self.assertNotContains(response, "Old quiz")
+
+    def test_past_view_is_before_today_most_recent_first(self, localdate):
+        self.assertEqual(
+            self.titles(view="past"), ["Yesterday homework", "Math past", "Old quiz"]
+        )
+        response = self.client.get(self.url, {"view": "past"})
+        self.assertEqual(response.context["upcoming_count"], 2)
+        self.assertEqual(response.context["past_count"], 3)
+
+    def test_views_combine_with_the_course_filter(self, localdate):
+        self.assertEqual(self.titles(view="past", course=self.other.pk), ["Math past"])
+        response = self.client.get(self.url, {"course": self.other.pk})
+        self.assertEqual(list(response.context["items"]), [])
+        self.assertContains(response, "Nothing due today or later for MATH 241.")
+        self.assertContains(response, f"view=past&amp;course={self.other.pk}")
+
+    def test_unknown_view_falls_back_to_upcoming(self, localdate):
+        self.assertEqual(self.titles(view="nonsense"), ["Due today", "Next exam"])
+
+    def test_week_range_limits_both_views(self, localdate):
+        # Today is Nov 10. Upcoming +1 week is Nov 10-16; past -1 week is Nov 3-9.
+        self.assertEqual(self.titles(weeks=1), ["Due today"])
+        self.assertEqual(self.titles(weeks=2), ["Due today", "Next exam"])
+        self.assertEqual(self.titles(view="past", weeks=1), ["Yesterday homework"])
+        self.assertEqual(
+            self.titles(view="past", weeks=2), ["Yesterday homework", "Math past"]
+        )
+        response = self.client.get(self.url, {"weeks": 1})
+        self.assertEqual(response.context["upcoming_count"], 1)
+        self.assertContains(response, "Looking ahead")
+        self.assertContains(response, 'value="1" selected')
+        self.assertContains(response, "view=past&amp;weeks=1")
+
+    def test_week_range_combines_with_course_and_rejects_odd_values(self, localdate):
+        self.assertEqual(
+            self.titles(view="past", weeks=2, course=self.other.pk), ["Math past"]
+        )
+        self.assertEqual(self.titles(weeks=3), ["Due today", "Next exam"])
+        self.assertEqual(self.titles(weeks="-1"), ["Due today", "Next exam"])
+        response = self.client.get(self.url, {"weeks": 1, "course": self.other.pk})
+        self.assertContains(response, "Nothing due in the next 1 week for MATH 241.")

@@ -43,11 +43,11 @@
   {% include "schedule/workload.html" %}
 
   <div class="layout">
-    <section class="panel">
+    <section class="panel" id="items">
       <div class="panel-head">
         <h3>Schedule items{% if selected_course %} for {{ selected_course.code }}{% endif %}</h3>
         {% if courses %}
-          <form class="filter-form" method="get">
+          <form class="filter-form" method="get" action="#items">
             <label for="course-filter">Course</label>
             <select id="course-filter" name="course" onchange="this.form.submit()">
               <option value="">All courses</option>
@@ -55,11 +55,33 @@
                 <option value="{{ course.pk }}"{% if selected_course == course %} selected{% endif %}>{{ course.code }}</option>
               {% endfor %}
             </select>
+            {% if view == "past" %}<input type="hidden" name="view" value="past">{% endif %}
+            {% if weeks %}<input type="hidden" name="weeks" value="{{ weeks }}">{% endif %}
             <noscript><button class="secondary" type="submit">Filter</button></noscript>
-            {% if selected_course %}<a class="small" href="{% url 'schedule:dashboard' %}">Show all</a>{% endif %}
+            {% if selected_course %}<a class="small" href="?{% if view == "past" %}view=past&amp;{% endif %}{% if weeks %}weeks={{ weeks }}{% endif %}#items">Show all</a>{% endif %}
           </form>
         {% endif %}
       </div>
+      {% if has_items %}
+        <div class="view-bar">
+          <nav class="view-tabs" aria-label="Which items to show">
+            <a class="button{% if view != "upcoming" %} secondary{% endif %}" href="?{% if selected_course %}course={{ selected_course.pk }}&amp;{% endif %}{% if weeks %}weeks={{ weeks }}{% endif %}#items"{% if view == "upcoming" %} aria-current="true"{% endif %}>Current and upcoming <span>{{ upcoming_count }}</span></a>
+            <a class="button{% if view != "past" %} secondary{% endif %}" href="?view=past{% if selected_course %}&amp;course={{ selected_course.pk }}{% endif %}{% if weeks %}&amp;weeks={{ weeks }}{% endif %}#items"{% if view == "past" %} aria-current="true"{% endif %}>Past items <span>{{ past_count }}</span></a>
+          </nav>
+          <form class="filter-form" method="get" action="#items">
+            <label for="range-filter">{% if view == "past" %}Going back{% else %}Looking ahead{% endif %}</label>
+            <select id="range-filter" name="weeks" onchange="this.form.submit()">
+              <option value="">All time</option>
+              {% for n in range_weeks %}
+                <option value="{{ n }}"{% if weeks == n %} selected{% endif %}>{% if view == "past" %}−{% else %}+{% endif %}{{ n }} week{{ n|pluralize }}</option>
+              {% endfor %}
+            </select>
+            {% if view == "past" %}<input type="hidden" name="view" value="past">{% endif %}
+            {% if selected_course %}<input type="hidden" name="course" value="{{ selected_course.pk }}">{% endif %}
+            <noscript><button class="secondary" type="submit">Apply</button></noscript>
+          </form>
+        </div>
+      {% endif %}
       {% if items %}
         <div class="table-scroll">
           <table>
@@ -87,6 +109,8 @@
             </tbody>
           </table>
         </div>
+      {% elif has_items %}
+        <p class="empty">{% if view == "past" %}Nothing in the past{% if weeks %} {{ weeks }} week{{ weeks|pluralize }}{% endif %}{% else %}Nothing due {% if weeks %}in the next {{ weeks }} week{{ weeks|pluralize }}{% else %}today or later{% endif %}{% endif %}{% if selected_course %} for {{ selected_course.code }}{% endif %}.</p>
       {% else %}
         {% if selected_course %}
           <p class="empty">No schedule items for {{ selected_course.code }} yet.</p>
