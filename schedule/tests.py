@@ -150,10 +150,61 @@ class SyllabusUploadViewTests(TestCase):
         self.assertContains(response, "Upload and extract text")
         self.assertContains(response, 'enctype="multipart/form-data"')
 
-    def test_page_asks_for_a_course_first(self):
+    def test_page_offers_to_add_a_course_when_there_are_none(self):
         Course.objects.all().delete()
         response = self.client.get(self.url)
-        self.assertContains(response, "Add a course first")
+        self.assertContains(response, "You have no courses yet")
+        self.assertContains(response, 'name="new_course_code"')
+        self.assertContains(response, "Upload and extract text")
+
+    @mock.patch("schedule.views.extract_text", return_value="text")
+    def test_upload_can_add_a_new_course(self, fake_extract):
+        response = self.client.post(
+            self.url,
+            {
+                "new_course_code": "  MATH  241 ",
+                "new_course_name": "Calculus III",
+                "file": pdf_upload(),
+            },
+        )
+        course = Course.objects.get(code="MATH 241")
+        self.assertEqual(course.name, "Calculus III")
+        syllabus = Syllabus.objects.get()
+        self.assertEqual(syllabus.course, course)
+        self.assertRedirects(
+            response, reverse("schedule:syllabus_detail", args=[syllabus.pk])
+        )
+
+    @mock.patch("schedule.views.extract_text", return_value="text")
+    def test_new_course_code_that_exists_reuses_the_course(self, fake_extract):
+        self.client.post(self.url, {"new_course_code": "cs 222", "file": pdf_upload()})
+        self.assertEqual(Course.objects.count(), 1)
+        self.assertEqual(Syllabus.objects.get().course, self.course)
+
+    @mock.patch("schedule.views.extract_text")
+    def test_upload_needs_a_course(self, fake_extract):
+        response = self.client.post(self.url, {"file": pdf_upload()})
+        self.assertContains(response, "Choose a course or add a new one.")
+        response = self.client.post(
+            self.url, {"new_course_code": "PHYS 211", "file": pdf_upload()}
+        )
+        self.assertContains(response, "Give the new course a name.")
+        fake_extract.assert_not_called()
+        self.assertFalse(Course.objects.filter(code="PHYS 211").exists())
+
+    @mock.patch(
+        "schedule.views.extract_text", side_effect=ExtractionError("Unreadable.")
+    )
+    def test_failed_extraction_does_not_create_the_course(self, fake_extract):
+        self.client.post(
+            self.url,
+            {
+                "new_course_code": "PHYS 211",
+                "new_course_name": "Mechanics",
+                "file": pdf_upload(),
+            },
+        )
+        self.assertFalse(Course.objects.filter(code="PHYS 211").exists())
 
     def test_dashboard_links_to_upload(self):
         response = self.client.get(reverse("schedule:dashboard"))
@@ -759,3 +810,17 @@ class DashboardCourseFilterTests(TestCase):
         empty = Course.objects.create(code="PHYS 211", name="Mechanics")
         response = self.client.get(reverse("schedule:dashboard"), {"course": empty.pk})
         self.assertContains(response, "No schedule items for PHYS 211 yet.")
+
+
+class HomePageTests(TestCase):
+    def test_home_introduces_the_problem_and_the_team(self):
+        response = self.client.get(reverse("schedule:home"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="problem"')
+        for name in ["Max Situ", "Mihir Dharmadhikari", "Sriram Natarajan"]:
+            self.assertContains(response, name)
+        self.assertContains(response, reverse("schedule:dashboard"))
+
+    def test_home_and_schedule_have_their_own_urls(self):
+        self.assertEqual(reverse("schedule:home"), "/")
+        self.assertEqual(reverse("schedule:dashboard"), "/schedule/")

@@ -1,0 +1,201 @@
+{% extends "schedule/base.html" %}
+{% block title %}Syllabus Organizer — stop copying dates out of syllabi{% endblock %}
+{% block extra_css %}
+    main.home { max-width: none; margin: 0; padding: 0; }
+    .wrap { max-width: var(--page); margin: 0 auto; padding: 0 1.5rem; }
+    .home h2 { font-size: clamp(2.2rem, 5vw, 3.6rem); font-weight: 800; letter-spacing: -.025em; line-height: 1.02; margin: 0 0 1.5rem; }
+    .home p.big { font-size: clamp(1.15rem, 1.9vw, 1.4rem); line-height: 1.45; max-width: 34em; margin: 0 0 1em; }
+
+    /* Hero: navy, with the visitor's real upcoming items */
+    .top { background: var(--navy); color: #fff; }
+    .top .wrap { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 4rem; align-items: end; padding-top: 5rem; padding-bottom: 0; }
+    .top h1 { font-size: clamp(3rem, 8vw, 6.2rem); font-weight: 800; letter-spacing: -.015em; line-height: .96; margin: 0 0 1.8rem; }
+    .top p { font-size: 1.25rem; line-height: 1.4; max-width: 26em; margin: 0 0 2rem; color: rgba(255, 255, 255, .85); }
+    .top .pitch { padding-bottom: 5rem; }
+    .top .button { border-color: var(--hl); background: var(--hl); color: #111; padding: .75rem 1.3rem; font-size: 1.05rem; }
+    .top .button:hover { background: #fff; border-color: #fff; color: #111; }
+    .top .button.secondary { background: transparent; border-color: rgba(255, 255, 255, .6); color: #fff; }
+    .top .button.secondary:hover { background: #fff; border-color: #fff; color: #111; }
+    .upnext { background: var(--bg); color: var(--ink); padding: 1.4rem 1.6rem .6rem; }
+    .upnext-head { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: .7rem; border-bottom: 2px solid var(--ink); }
+    .upnext-head strong { font-family: var(--display); font-size: 1.3rem; font-weight: 700; letter-spacing: -.03em; }
+    .upnext-head span { font-family: var(--mono); font-size: .76rem; color: var(--muted); }
+    .upnext td { padding: .7rem .8rem .7rem 0; }
+    .upnext tr:last-child td { border-bottom: 0; }
+    .upnext td:last-child { padding-right: 0; text-align: right; }
+    .upnext .what { font-weight: 600; }
+    .upnext .what span { display: block; font-family: var(--mono); font-size: .78rem; font-weight: 400; color: var(--muted); }
+
+    /* Problem: three syllabus scraps */
+    .problem { padding: 6.5rem 0; }
+    .problem .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4rem; align-items: center; }
+    .scraps { position: relative; height: 29rem; }
+    .scrap { position: absolute; width: 19rem; padding: 1.1rem 1.2rem 1.2rem; background: #fffdf5; color: #222; border: 1px solid #d9d5c3; font-family: var(--mono); font-size: .78rem; line-height: 1.75; box-shadow: 3px 4px 0 rgba(0, 0, 0, .08); }
+    .scrap b { display: block; margin-bottom: .4rem; font-family: "Times New Roman", Times, serif; font-size: 1rem; }
+    .scrap mark { background: var(--hl); color: inherit; padding: .05em .15em; }
+    .scrap-1 { top: 0; left: 0; transform: rotate(-3deg); }
+    .scrap-2 { top: 10rem; right: 0; transform: rotate(2.5deg); }
+    .scrap-2 b { font-family: Arial, Helvetica, sans-serif; font-size: .9rem; text-transform: uppercase; }
+    .scrap-3 { bottom: 0; left: 2.5rem; transform: rotate(-1deg); }
+    .scrap-3 b { font-family: Georgia, serif; font-style: italic; font-weight: 400; }
+
+    /* How: tinted band */
+    .how { background: var(--tint); padding: 6.5rem 0; }
+    .how .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4.5rem; align-items: start; }
+    .how h2 { grid-column: 1 / -1; max-width: 14em; margin-bottom: 1rem; }
+    .how ol { margin: 0; padding: 0; list-style: none; counter-reset: n; }
+    .how li { counter-increment: n; display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); padding: 1.3rem 0; border-top: 2px solid var(--ink); }
+    .how li::before { content: counter(n); font-family: var(--display); font-size: 2.4rem; font-weight: 800; line-height: .9; }
+    .how li strong { display: block; font-family: var(--display); font-size: 1.35rem; letter-spacing: -.01em; }
+    .how li span { color: var(--muted); }
+    .review { background: #fff; color: #111; font-size: .9rem; border: 2px solid var(--ink); }
+    .review-bar { padding: .7rem 1rem; background: #111; color: #fff; font-family: var(--mono); font-size: .76rem; }
+    .review table { font-size: .9rem; }
+    .review th, .review td { padding: .65rem .8rem; border-color: #e4e4e0; color: #111; }
+    .review th { color: #636363; padding-top: .65rem; }
+    .review .box { display: inline-grid; place-items: center; width: 1.05rem; height: 1.05rem; border: 1.5px solid #111; font-size: .72rem; line-height: 1; }
+    .review .box.on { background: #111; color: #fff; }
+    .review tr.unsure td { background: #fff8db; }
+    .review .why { display: block; font-size: .78rem; color: #8a5a00; }
+    .review .mono { font-family: var(--mono); font-size: .82rem; }
+    .how .caption { margin: .8rem 0 0; font-size: .86rem; color: var(--muted); }
+
+    /* After: plain two-column list */
+    .after { padding: 6.5rem 0; }
+    .after dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 4rem; margin: 2.5rem 0 0; }
+    .after dl div { padding: 1.3rem 0; border-top: 2px solid var(--ink); }
+    .after dt { font-family: var(--display); font-size: 1.45rem; font-weight: 700; letter-spacing: -.03em; }
+    .after dd { margin: .3rem 0 0; color: var(--muted); font-size: 1.02rem; }
+
+    /* Team: credits */
+    .people { padding: 0 0 6.5rem; }
+    .people ul { margin: 2.5rem 0 0; padding: 0; list-style: none; }
+    .people li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 3rem; align-items: baseline; padding: 1.8rem 0; border-top: 2px solid var(--ink); }
+    .people li:last-child { border-bottom: 2px solid var(--ink); }
+    .people .who { font-family: var(--display); font-size: clamp(1.9rem, 4vw, 3rem); font-weight: 800; letter-spacing: -.025em; line-height: 1; }
+    .people .who small { display: block; margin-top: .6rem; font-family: var(--mono); font-size: .82rem; font-weight: 400; letter-spacing: 0; color: var(--muted); }
+    .people p { margin: 0; font-size: 1.1rem; line-height: 1.5; }
+    .site-footer { padding: 1.6rem 0 2.5rem; font-size: .84rem; color: var(--muted); }
+    .site-footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 2rem; }
+
+    @media (max-width: 860px) {
+      .top .wrap, .problem .wrap, .how .wrap, .people li { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+      .top .wrap { padding-top: 3rem; }
+      .top .pitch { padding-bottom: 1rem; }
+      .problem, .how, .after { padding: 4rem 0; }
+      .people { padding-bottom: 4rem; }
+      .people li { gap: .8rem; }
+      .after dl { grid-template-columns: minmax(0, 1fr); }
+      .scraps { height: auto; display: grid; gap: 1rem; }
+      .scrap { position: static; width: auto; }
+    }
+{% endblock %}
+{% block body %}
+<main class="home">
+  <section class="top">
+    <div class="wrap">
+      <div class="pitch">
+        <h1>Stop copying dates out of syllabi.</h1>
+        <p>Upload the PDF. We pull out every quiz, homework and exam, you check them over, and they all land in one schedule.</p>
+        <div class="actions">
+          <a class="button" href="{% url 'schedule:syllabus_upload' %}">Upload a syllabus</a>
+          <a class="button secondary" href="{% url 'schedule:dashboard' %}">Open my schedule</a>
+        </div>
+      </div>
+      <div class="upnext">
+        <div class="upnext-head">
+          <strong>Up next</strong>
+          <span>{% if is_sample %}example schedule{% else %}from your schedule{% endif %}</span>
+        </div>
+        <table>
+          <tbody>
+            {% for item in up_next %}
+              <tr>
+                <td class="date-cell">{{ item.date|date:"D M j" }}</td>
+                <td class="what">{{ item.title }}<span>{{ item.course }}</span></td>
+                <td><span class="pill type-{{ item.type }}">{{ item.type|capfirst }}</span></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="problem" id="problem">
+    <div class="wrap">
+      <div>
+        <h2>Syllabus week is a copy-paste job.</h2>
+        <p class="big">Every semester starts the same way. You open five syllabi, hunt for the dates, and type them into a calendar one at a time.</p>
+        <p class="big muted">The dates are in tables, in footnotes, in the middle of a paragraph about late policy. One professor writes 10/5, another writes Oct 5, and almost nobody writes the year. Miss one and you find out the night before.</p>
+      </div>
+      <div class="scraps" aria-hidden="true">
+        <div class="scrap scrap-1"><b>MATH 241 — Course Schedule</b>Quiz 1 ............ <mark>Wed 9/9</mark><br>Midterm 1 ......... <mark>9/30</mark> (in class)<br>HW 8 due .......... <mark>10/28</mark></div>
+        <div class="scrap scrap-2"><b>Phys 212: Important dates</b>Lab report 3 is due <mark>Oct. 2nd</mark> by 5pm. The first hour exam is <mark>Thursday, October 15</mark>, 7–8:30 PM.</div>
+        <div class="scrap scrap-3"><b>Grading &amp; deadlines</b>Team checkpoints are due <mark>Week 4</mark> and <mark>Week 9</mark>. Final presentations: <mark>Dec 11</mark>.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="how" id="how">
+    <div class="wrap">
+      <h2>It reads the syllabus. You get the last word.</h2>
+      <ol>
+        <li><div><strong>Upload a PDF or Word file</strong><span>Pick the course it belongs to. The file is thrown away once the text is read.</span></div></li>
+        <li><div><strong>Tell it when the semester runs</strong><span>That is how it fills in missing years and catches a date left over from last fall.</span></div></li>
+        <li><div><strong>Check what it found</strong><span>Everything shows up in one table you can edit. Anything it wasn't sure about is flagged and left unticked.</span></div></li>
+        <li><div><strong>Save</strong><span>The rows you ticked go onto your schedule. Ones already there are skipped.</span></div></li>
+      </ol>
+      <div>
+        <div class="review">
+          <div class="review-bar">Review deadlines · math241_syllabus.pdf</div>
+          <table>
+            <thead><tr><th>Save</th><th>Title</th><th>Date</th><th>Type</th></tr></thead>
+            <tbody>
+              <tr><td><span class="box on">✓</span></td><td>Quiz 1</td><td class="mono">Sep 9, 2026</td><td>Quiz</td></tr>
+              <tr><td><span class="box on">✓</span></td><td>Midterm 1 (in class)</td><td class="mono">Sep 30, 2026</td><td>Exam</td></tr>
+              <tr class="unsure"><td><span class="box"></span></td><td>Makeup quiz<span class="why">Could be Apr 10 or Oct 4</span></td><td class="mono">Oct 4, 2026</td><td>Quiz</td></tr>
+              <tr><td><span class="box on">✓</span></td><td>Homework 8 due</td><td class="mono">Oct 28, 2026</td><td>Assignment</td></tr>
+              <tr><td><span class="box on">✓</span></td><td>Final exam</td><td class="mono">Dec 16, 2026</td><td>Exam</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="caption">The review step. "4/10" could mean April 10 or October 4, so that row waits for you.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="after">
+    <div class="wrap">
+      <h2>Once it's all in one place</h2>
+      <dl>
+        <div><dt>See the heavy weeks coming</dt><dd>A two-week heatmap counts exams and projects more than quizzes and homework.</dd></div>
+        <div><dt>Catch the collisions</dt><dd>Two exams on the same day get called out before that week arrives.</dd></div>
+        <div><dt>Send it to your calendar</dt><dd>Export to Google Calendar, Apple Calendar or Outlook, with reminders if you want them.</dd></div>
+        <div><dt>Look at one course</dt><dd>Filter the whole schedule down to a single class.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="people" id="team">
+    <div class="wrap">
+      <h2>Who made this</h2>
+      <p class="big muted">Three students in CS 222, Software Design Lab, at the University of Illinois Urbana-Champaign.</p>
+      <ul>
+        {% for person in team %}
+          <li>
+            <div class="who">{{ person.name }}<small>{{ person.netid }}</small></div>
+            <p>{{ person.blurb }}</p>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <span>CS 222 prototype — local development only. Do not upload private student data.</span>
+    <a href="https://github.com/Max71804/Cs222-Syllabus-Organize">Source on GitHub</a>
+  </div>
+</footer>
+{% endblock %}

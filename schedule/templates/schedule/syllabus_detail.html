@@ -33,7 +33,7 @@
                   {% if item.alternatives %}<div class="muted small">or {% for alt in item.alternatives %}{{ alt|date:"M j, Y" }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}
                 </td>
                 <td>{{ item.title }}</td>
-                <td>{{ item.type|capfirst }}</td>
+                <td><span class="pill type-{{ item.type }}">{{ item.type|capfirst }}</span></td>
                 <td>
                   <span class="badge badge-{{ item.confidence.value }}">{{ item.confidence.value|cut:"_input"|capfirst }}</span>
                   {% if item.reason %}<div class="muted small">{{ item.reason.value }}</div>{% endif %}

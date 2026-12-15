@@ -1,19 +1,46 @@
 {% extends "schedule/base.html" %}
 {% block content %}
-  <section class="panel">
+  <section class="panel panel-narrow">
     <h2>Upload syllabus</h2>
-    {% if has_courses %}
-      <p class="muted">Upload a PDF or DOCX syllabus to pull out its text. Reading a file can take up to a minute, and the first upload after starting the app takes longer while the text-extraction models load.</p>
-      <form method="post" enctype="multipart/form-data">
-        {% csrf_token %}
-        {{ form.as_p }}
-        <button type="submit">Upload and extract text</button>
-        <a class="button secondary" href="{% url 'schedule:dashboard' %}">Cancel</a>
-      </form>
-      <p class="muted">Your file is deleted right after its text is extracted. Only the text is saved.</p>
-    {% else %}
-      <p>Add a course first, then upload its syllabus.</p>
-      <a class="button" href="{% url 'schedule:course_create' %}">Add course</a>
-    {% endif %}
+    <p class="muted">Upload a PDF or DOCX syllabus to pull out its text. Reading a file can take up to a minute, and the first upload after starting the app takes longer while the text-extraction models load.</p>
+    <form class="stack-form" method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      {% if has_courses %}
+        <p>
+          {{ form.course.label_tag }}
+          {{ form.course }}
+          {{ form.course.errors }}
+        </p>
+      {% else %}
+        <p class="muted">You have no courses yet, so add the one this syllabus is for.</p>
+        {{ form.course.errors }}
+      {% endif %}
+      <details class="new-course"{% if adding_course or not has_courses %} open{% endif %}>
+        <summary class="button secondary">Add a new course</summary>
+        <div class="new-course-fields">
+          <p>
+            {{ form.new_course_code.label_tag }}
+            {{ form.new_course_code }}
+            {{ form.new_course_code.errors }}
+          </p>
+          <p>
+            {{ form.new_course_name.label_tag }}
+            {{ form.new_course_name }}
+            {{ form.new_course_name.errors }}
+          </p>
+          {% if has_courses %}<span class="helptext">Fill these in to use a new course. Leave them empty to use the one chosen above.</span>{% endif %}
+        </div>
+      </details>
+      <p>
+        {{ form.file.label_tag }}
+        {{ form.file }}
+        <span class="helptext">{{ form.file.help_text }}</span>
+        {{ form.file.errors }}
+      </p>
+      <button type="submit">Upload and extract text</button>
+      <a class="button secondary" href="{% url 'schedule:dashboard' %}">Cancel</a>
+    </form>
+    <p class="muted small">Your file is deleted right after its text is extracted. Only the text is saved.</p>
   </section>
 {% endblock %}

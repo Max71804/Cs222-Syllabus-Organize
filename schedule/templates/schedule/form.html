@@ -1,8 +1,8 @@
 {% extends "schedule/base.html" %}
 {% block content %}
-  <section class="panel">
+  <section class="panel panel-narrow">
     <h2>{{ heading }}</h2>
-    <form method="post">
+    <form method="post" class="stack-form">
       {% csrf_token %}
       {{ form.as_p }}
       <button type="submit">Save</button>

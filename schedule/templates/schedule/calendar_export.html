@@ -1,21 +1,21 @@
 {% extends "schedule/base.html" %}
 {% block content %}
-  <section class="panel">
+  <section class="panel panel-narrow">
     <h2>Export to calendar</h2>
     <p class="muted">Download your deadlines as an .ics file and import it into Google Calendar, Apple Calendar, or Outlook. Each item becomes an all-day event.</p>
     {% if empty %}
       <p class="errorlist">No schedule items match these filters, so there is nothing to export. Try including more courses or item types.</p>
     {% endif %}
-    <form method="get">
+    <form method="get" class="stack-form">
       {{ form.as_p }}
       <button type="submit" name="download" value="1">Download .ics file</button>
       <a class="button secondary" href="{% url 'schedule:dashboard' %}">Cancel</a>
     </form>
   </section>
-  <section class="panel">
+  <section class="panel panel-narrow">
     <h3>How to import</h3>
     <p><strong>Tip:</strong> import into a separate calendar (for example, "Syllabus"). If you export again after editing, you can delete that calendar and re-import without creating duplicates.</p>
-    <ul>
+    <ul class="steps">
       <li><strong>Google Calendar:</strong> Settings → Import &amp; export → Import, then pick the file and the calendar to add it to.</li>
       <li><strong>Apple Calendar:</strong> File → Import, or double-click the downloaded file.</li>
       <li><strong>Outlook:</strong> Add calendar → Upload from file.</li>

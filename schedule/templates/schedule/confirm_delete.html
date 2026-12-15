@@ -1,11 +1,11 @@
 {% extends "schedule/base.html" %}
 {% block content %}
-  <section class="panel">
+  <section class="panel panel-narrow">
     <h2>Delete item?</h2>
     <p>Are you sure you want to delete <strong>{{ item.title }}</strong>?</p>
-    <form method="post">
+    <form method="post" class="stack-form">
       {% csrf_token %}
-      <button type="submit">Delete</button>
+      <button class="danger" type="submit">Delete</button>
       <a class="button secondary" href="{% url 'schedule:dashboard' %}">Cancel</a>
     </form>
   </section>
