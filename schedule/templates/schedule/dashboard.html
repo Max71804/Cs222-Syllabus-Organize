@@ -1,84 +1,134 @@
 {% extends "schedule/base.html" %}
 {% block content %}
-  <h2>My schedule</h2>
-  <p class="muted">Track your courses and deadlines in one place.</p>
-  <nav class="actions">
-    <a class="button" href="{% url 'schedule:course_create' %}">Add course</a>
-    <a class="button" href="{% url 'schedule:item_create' %}">Add schedule item</a>
-    <a class="button" href="{% url 'schedule:syllabus_upload' %}">Upload syllabus</a>
-    <a class="button secondary" href="{% url 'schedule:calendar_export' %}">Export to calendar</a>
-  </nav>
-  {% include "schedule/workload.html" %}
-  <section class="panel">
-    <h3>Courses</h3>
-    {% if courses %}
-      <ul>
-        {% for course in courses %}
-          <li>
-            <a href="?course={{ course.pk }}"{% if selected_course == course %} aria-current="true"{% endif %}>{{ course.code }}</a> — {{ course.name }}
-          </li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p>No courses yet. Add your first course above.</p>
-    {% endif %}
-  </section>
-  {% if syllabi %}
-  <section class="panel">
-    <h3>Uploaded syllabi</h3>
-    <ul>
-      {% for syllabus in syllabi %}
-        <li><a href="{% url 'schedule:syllabus_detail' syllabus.pk %}">{{ syllabus.original_filename }}</a> — {{ syllabus.course.code }}, {{ syllabus.uploaded_at|date:"M j, Y" }}</li>
-      {% endfor %}
-    </ul>
-  </section>
-  {% endif %}
-  <section class="panel">
-    <h3>Schedule items{% if selected_course %} for {{ selected_course.code }}{% endif %}</h3>
-    {% if courses %}
-      <form class="filter-form" method="get">
-        <label for="course-filter">Course</label>
-        <select id="course-filter" name="course" onchange="this.form.submit()">
-          <option value="">All courses</option>
-          {% for course in courses %}
-            <option value="{{ course.pk }}"{% if selected_course == course %} selected{% endif %}>{{ course.code }}</option>
-          {% endfor %}
-        </select>
-        <noscript><button class="secondary" type="submit">Filter</button></noscript>
-        {% if selected_course %}<a href="{% url 'schedule:dashboard' %}">Show all</a>{% endif %}
-      </form>
-    {% endif %}
-    {% if items %}
-      <div class="table-scroll">
-        <table>
-          <thead><tr><th>Date</th><th>Course</th><th>Title</th><th>Type</th><th>Status</th><th>Actions</th></tr></thead>
-          <tbody>
-          {% for item in items %}
-            <tr>
-              <td>{{ item.date|date:"M j, Y" }}</td>
-              <td>{{ item.course.code }}</td>
-              <td{% if item.completed %} class="done"{% endif %}>{{ item.title }}</td>
-              <td>{{ item.get_type_display }}</td>
-              <td>{% if item.completed %}Done{% else %}Pending{% endif %}</td>
-              <td>
-                <form class="inline" method="post" action="{% url 'schedule:item_toggle' item.pk %}">
-                  {% csrf_token %}
-                  <button class="secondary" type="submit">{% if item.completed %}Undo{% else %}Complete{% endif %}</button>
-                </form>
-                <a href="{% url 'schedule:item_edit' item.pk %}">Edit</a>
-                <a href="{% url 'schedule:item_delete' item.pk %}">Delete</a>
-              </td>
-            </tr>
-          {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    {% else %}
-      {% if selected_course %}
-        <p>No schedule items for {{ selected_course.code }} yet.</p>
+  <div class="page-head">
+    <div>
+      <h2>My schedule</h2>
+      <p class="muted">Track your courses and deadlines in one place.</p>
+    </div>
+    <nav class="actions" aria-label="Quick actions">
+      <a class="button" href="{% url 'schedule:item_create' %}">Add schedule item</a>
+      <a class="button secondary" href="{% url 'schedule:course_create' %}">Add course</a>
+      <a class="button secondary" href="{% url 'schedule:syllabus_upload' %}">Upload syllabus</a>
+    </nav>
+  </div>
+
+  <section class="stats" aria-label="Summary">
+    <div class="stat">
+      <span class="stat-label">Next deadline</span>
+      {% if stats.next %}
+        <span class="stat-value text" title="{{ stats.next.title }}">{{ stats.next.title }}</span>
+        <span class="stat-note">{{ stats.next.course.code }} · {% if stats.next_days == 0 %}today{% elif stats.next_days == 1 %}tomorrow{% else %}in {{ stats.next_days }} days{% endif %}</span>
       {% else %}
-        <p>No schedule items yet. Add one to get started.</p>
+        <span class="stat-value text">Nothing coming up</span>
+        <span class="stat-note">You're all caught up</span>
       {% endif %}
-    {% endif %}
+    </div>
+    <div class="stat">
+      <span class="stat-label">Pending</span>
+      <span class="stat-value">{{ stats.pending }}</span>
+      <span class="stat-note">item{{ stats.pending|pluralize }} left to do</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">Completed</span>
+      <span class="stat-value">{{ stats.done }}<small> of {{ stats.total }}</small></span>
+      <div class="progress" role="img" aria-label="{{ stats.percent }}% complete"><span style="width: {{ stats.percent }}%"></span></div>
+    </div>
+    <div class="stat">
+      <span class="stat-label">Courses</span>
+      <span class="stat-value">{{ courses|length }}</span>
+      <span class="stat-note">{% if selected_course %}showing {{ selected_course.code }}{% else %}this semester{% endif %}</span>
+    </div>
   </section>
+
+  {% include "schedule/workload.html" %}
+
+  <div class="layout">
+    <section class="panel">
+      <div class="panel-head">
+        <h3>Schedule items{% if selected_course %} for {{ selected_course.code }}{% endif %}</h3>
+        {% if courses %}
+          <form class="filter-form" method="get">
+            <label for="course-filter">Course</label>
+            <select id="course-filter" name="course" onchange="this.form.submit()">
+              <option value="">All courses</option>
+              {% for course in courses %}
+                <option value="{{ course.pk }}"{% if selected_course == course %} selected{% endif %}>{{ course.code }}</option>
+              {% endfor %}
+            </select>
+            <noscript><button class="secondary" type="submit">Filter</button></noscript>
+            {% if selected_course %}<a class="small" href="{% url 'schedule:dashboard' %}">Show all</a>{% endif %}
+          </form>
+        {% endif %}
+      </div>
+      {% if items %}
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Date</th><th>Course</th><th>Title</th><th>Type</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody>
+            {% for item in items %}
+              <tr{% if item.completed %} class="is-done"{% endif %}>
+                <td class="date-cell"><strong>{{ item.date|date:"M j, Y" }}</strong><span class="muted small">{{ item.date|date:"l" }}</span></td>
+                <td><span class="course-chip">{{ item.course.code }}</span></td>
+                <td class="row-title{% if item.completed %} done{% endif %}">{{ item.title }}</td>
+                <td><span class="pill type-{{ item.type }}">{{ item.get_type_display }}</span></td>
+                <td>{% if item.completed %}<span class="pill pill-done">Done</span>{% else %}<span class="pill pill-pending">Pending</span>{% endif %}</td>
+                <td>
+                  <div class="row-actions">
+                    <form class="inline" method="post" action="{% url 'schedule:item_toggle' item.pk %}">
+                      {% csrf_token %}
+                      <button class="secondary" type="submit">{% if item.completed %}Undo{% else %}Complete{% endif %}</button>
+                    </form>
+                    <a href="{% url 'schedule:item_edit' item.pk %}">Edit</a>
+                    <a class="delete" href="{% url 'schedule:item_delete' item.pk %}">Delete</a>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        {% if selected_course %}
+          <p class="empty">No schedule items for {{ selected_course.code }} yet.</p>
+        {% else %}
+          <p class="empty">No schedule items yet. Add one to get started.</p>
+        {% endif %}
+      {% endif %}
+    </section>
+
+    <aside>
+      <section class="panel">
+        <h3>Courses</h3>
+        {% if courses %}
+          <ul class="link-list">
+            {% for course in courses %}
+              <li>
+                <a href="?course={{ course.pk }}"{% if selected_course == course %} aria-current="true"{% endif %}>
+                  <span class="dot dot-{% cycle '0' '1' '2' '3' '4' %}" aria-hidden="true"></span>
+                  <span class="text"><span class="title">{{ course.code }}</span><span class="sub">{{ course.name }}</span></span>
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="empty">No courses yet. Add your first course above.</p>
+        {% endif %}
+      </section>
+      {% if syllabi %}
+      <section class="panel">
+        <h3>Uploaded syllabi</h3>
+        <ul class="link-list">
+          {% for syllabus in syllabi %}
+            <li>
+              <a href="{% url 'schedule:syllabus_detail' syllabus.pk %}">
+                <span class="file-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></span>
+                <span class="text"><span class="title">{{ syllabus.original_filename }}</span><span class="sub">{{ syllabus.course.code }} · {{ syllabus.uploaded_at|date:"M j, Y" }}</span></span>
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+    </aside>
+  </div>
 {% endblock %}

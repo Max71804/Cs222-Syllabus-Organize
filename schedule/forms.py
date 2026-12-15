@@ -31,7 +31,23 @@ FILE_SIGNATURES = {".pdf": b"%PDF", ".docx": b"PK\x03\x04"}
 
 
 class SyllabusUploadForm(forms.Form):
-    course = forms.ModelChoiceField(queryset=Course.objects.all())
+    """Upload a syllabus for an existing course, or for a new one added here."""
+
+    course = forms.ModelChoiceField(
+        queryset=Course.objects.all(), required=False, empty_label="Choose a course"
+    )
+    new_course_code = forms.CharField(
+        max_length=30,
+        required=False,
+        label="Course code",
+        widget=forms.TextInput(attrs={"placeholder": "CS 222"}),
+    )
+    new_course_name = forms.CharField(
+        max_length=150,
+        required=False,
+        label="Course name",
+        widget=forms.TextInput(attrs={"placeholder": "Software Design Lab"}),
+    )
     file = forms.FileField(
         label="Syllabus file",
         help_text=f"PDF or DOCX, up to {MAX_UPLOAD_MB} MB.",
@@ -59,6 +75,33 @@ class SyllabusUploadForm(forms.Form):
                 f"This doesn't look like a real {suffix[1:].upper()} file."
             )
         return upload
+
+    def clean(self):
+        cleaned = super().clean()
+        code = " ".join(cleaned.get("new_course_code", "").split())
+        name = cleaned.get("new_course_name", "").strip()
+        cleaned["new_course_code"] = code
+        if code:
+            existing = Course.objects.filter(code__iexact=code).first()
+            if existing:
+                # Typing a code that already exists just picks that course.
+                cleaned["course"] = existing
+            elif not name:
+                self.add_error("new_course_name", "Give the new course a name.")
+        elif name:
+            self.add_error("new_course_code", "Give the new course a code.")
+        elif not cleaned.get("course"):
+            self.add_error("course", "Choose a course or add a new one.")
+        return cleaned
+
+    def get_course(self):
+        """The chosen course, creating the new one if that was filled in."""
+        data = self.cleaned_data
+        if data.get("new_course_code") and not data.get("course"):
+            return Course.objects.create(
+                code=data["new_course_code"], name=data["new_course_name"].strip()
+            )
+        return data["course"]
 
 
 class TermWindowForm(forms.Form):

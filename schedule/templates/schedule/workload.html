@@ -1,16 +1,21 @@
+<div class="two-up">
 <section class="panel" aria-labelledby="workload-heading">
-  <h3 id="workload-heading">Workload over the next 14 days</h3>
-  <p class="muted">Pending assignments count for 1 point, quizzes for 2, and exams and projects for 3 each.</p>
+  <div class="panel-head">
+    <h3 id="workload-heading">Workload over the next 14 days</h3>
+    <span class="legend" aria-hidden="true">Light <i class="heat-0"></i><i class="heat-1"></i><i class="heat-2"></i><i class="heat-3"></i> Heavy</span>
+  </div>
   {% for week in workload_weeks %}
     <ul class="heatmap-week" aria-label="Week {{ forloop.counter }}">
       {% for day in week %}
-        <li class="heatmap-day heat-{{ day.level }}"{% if day.items %} title="{% for item in day.items %}{{ item.course.code }} · {{ item.title }}{% if not forloop.last %}, {% endif %}{% endfor %}"{% endif %}>
+        <li class="heatmap-day heat-{{ day.level }}{% if day.date == today %} today{% endif %}"{% if day.items %} title="{% for item in day.items %}{{ item.course.code }} · {{ item.title }}{% if not forloop.last %}, {% endif %}{% endfor %}"{% endif %}>
+          <span class="heatmap-dow">{{ day.date|date:"D" }}</span>
           <time class="heatmap-date" datetime="{{ day.date|date:'Y-m-d' }}">{{ day.date|date:"M j" }}</time>
           <span class="heatmap-score">{{ day.score }}</span>
         </li>
       {% endfor %}
     </ul>
   {% endfor %}
+  <p class="muted small">Pending assignments count for 1 point, quizzes for 2, and exams and projects for 3 each.</p>
 </section>
 
 <section class="panel{% if conflicts %} warning-panel{% endif %}" aria-labelledby="conflicts-heading">
@@ -25,6 +30,7 @@
       </ul>
     {% endfor %}
   {% else %}
-    <p>No days with multiple pending exams or projects in the next 14 days.</p>
+    <p class="empty">No days with multiple pending exams or projects in the next 14 days.</p>
   {% endif %}
 </section>
+</div>

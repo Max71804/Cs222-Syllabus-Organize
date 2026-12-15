@@ -38,6 +38,11 @@ after cloning. Use `git branch -a` to see branch names.
 - Find dates and deadlines in an uploaded syllabus: enter the semester dates, review what was found with a confidence level for each, and add any of them as schedule items
 - Review page: edit every detected deadline in one table, check the ones to keep, and save them all at once (duplicates already on the schedule are skipped)
 - Export schedule items to a calendar file (.ics) for Google Calendar, Apple Calendar, or Outlook, filtered by course, item type, and completion status, with optional reminders
+- Home page at `/` that introduces the problem, how the app works, and the team; the schedule is at `/schedule/`
+- Light and dark themes with a toggle in the nav bar
+- Add a new course while uploading a syllabus
+- Demo syllabi in `docs/demo/` that parse cleanly (use the Fall 2026 file through December and the Spring 2027 file from January)
+
 
 ## Run checks
 

@@ -1,5 +1,5 @@
 from collections import defaultdict
-from datetime import timedelta
+from datetime import date, timedelta
 
 from django.contrib import messages
 from django.db import transaction
@@ -29,6 +29,77 @@ WORKLOAD_WEIGHTS = {
 }
 MAJOR_TYPES = {ScheduleItem.ItemType.EXAM, ScheduleItem.ItemType.PROJECT}
 LOOKAHEAD_DAYS = 14
+
+
+TEAM = [
+    {
+        "name": "Max Situ",
+        "netid": "hsitu5",
+        "blurb": "Set up the Django app and the dashboard, then built the "
+        "14-day workload heatmap and the warnings for exams and projects that "
+        "land on the same day.",
+    },
+    {
+        "name": "Mihir Dharmadhikari",
+        "netid": "mihirsd2",
+        "blurb": "Got text out of PDF and DOCX syllabi using Docling, and drew "
+        "the schema and workflow the rest of the project follows.",
+    },
+    {
+        "name": "Sriram Natarajan",
+        "netid": "sriram6",
+        "blurb": "Built the path from a file to a schedule: the upload page, "
+        "date detection, the review step, calendar export and the course filter.",
+    },
+]
+
+SAMPLE_UP_NEXT = [
+    {"date": date(2026, 9, 9), "course": "MATH 241", "title": "Quiz 1", "type": "quiz"},
+    {
+        "date": date(2026, 9, 14),
+        "course": "CS 222",
+        "title": "Team checkpoint 1",
+        "type": "assignment",
+    },
+    {
+        "date": date(2026, 9, 30),
+        "course": "MATH 241",
+        "title": "Midterm 1",
+        "type": "exam",
+    },
+    {
+        "date": date(2026, 10, 2),
+        "course": "PHYS 212",
+        "title": "Lab report 3",
+        "type": "assignment",
+    },
+    {
+        "date": date(2026, 10, 9),
+        "course": "CS 222",
+        "title": "Design review",
+        "type": "project",
+    },
+]
+
+
+def home(request):
+    """Landing page. Shows the visitor's own upcoming items when there are any."""
+    upcoming = ScheduleItem.objects.select_related("course").filter(
+        completed=False, date__gte=timezone.localdate()
+    )[:5]
+    up_next = [
+        {"date": i.date, "course": i.course.code, "title": i.title, "type": i.type}
+        for i in upcoming
+    ]
+    return render(
+        request,
+        "schedule/home.html",
+        {
+            "team": TEAM,
+            "up_next": up_next or SAMPLE_UP_NEXT,
+            "is_sample": not up_next,
+        },
+    )
 
 
 def dashboard(request):
@@ -62,12 +133,26 @@ def dashboard(request):
         if len(major) > 1:
             conflicts.append({"date": day, "items": major})
 
+    pending = [item for item in items if not item.completed]
+    upcoming = [item for item in pending if item.date >= today]
+    total = len(items)
+    stats = {
+        "pending": len(pending),
+        "done": total - len(pending),
+        "total": total,
+        "percent": round(100 * (total - len(pending)) / total) if total else 0,
+        "next": upcoming[0] if upcoming else None,
+        "next_days": (upcoming[0].date - today).days if upcoming else None,
+    }
+
     return render(
         request,
         "schedule/dashboard.html",
         {
-            "courses": Course.objects.all(),
+            "courses": courses,
             "items": items,
+            "stats": stats,
+            "today": today,
             "selected_course": selected_course,
             "workload_weeks": [days[:7], days[7:]],
             "conflicts": conflicts,
@@ -140,7 +225,7 @@ def syllabus_upload(request):
             form.add_error("file", str(exc))
         else:
             syllabus = Syllabus.objects.create(
-                course=form.cleaned_data["course"],
+                course=form.get_course(),
                 original_filename=upload.name,
                 extracted_text=text,
             )
@@ -148,7 +233,13 @@ def syllabus_upload(request):
     return render(
         request,
         "schedule/syllabus_upload.html",
-        {"form": form, "has_courses": Course.objects.exists()},
+        {
+            "form": form,
+            "has_courses": Course.objects.exists(),
+            "adding_course": bool(
+                form["new_course_code"].value() or form["new_course_name"].value()
+            ),
+        },
     )
 
 

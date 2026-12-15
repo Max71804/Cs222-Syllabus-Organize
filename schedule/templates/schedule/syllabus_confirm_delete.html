@@ -1,11 +1,11 @@
 {% extends "schedule/base.html" %}
 {% block content %}
-  <section class="panel">
+  <section class="panel panel-narrow">
     <h2>Delete syllabus?</h2>
     <p>This deletes the extracted text from <strong>{{ syllabus.original_filename }}</strong>. Schedule items you already added are not affected.</p>
-    <form method="post">
+    <form method="post" class="stack-form">
       {% csrf_token %}
-      <button type="submit">Delete</button>
+      <button class="danger" type="submit">Delete</button>
       <a class="button secondary" href="{% url 'schedule:syllabus_detail' syllabus.pk %}">Cancel</a>
     </form>
   </section>
