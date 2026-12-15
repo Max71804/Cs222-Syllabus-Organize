@@ -11,4 +11,9 @@ urlpatterns = [
     path("items/<int:pk>/edit/", views.item_edit, name="item_edit"),
     path("items/<int:pk>/delete/", views.item_delete, name="item_delete"),
     path("items/<int:pk>/toggle/", views.item_toggle, name="item_toggle"),
+    path("syllabi/upload/", views.syllabus_upload, name="syllabus_upload"),
+    path("syllabi/<int:pk>/", views.syllabus_detail, name="syllabus_detail"),
+    path("syllabi/<int:pk>/review/", views.syllabus_review, name="syllabus_review"),
+    path("syllabi/<int:pk>/delete/", views.syllabus_delete, name="syllabus_delete"),
+    path("export/", views.calendar_export, name="calendar_export"),
 ]
