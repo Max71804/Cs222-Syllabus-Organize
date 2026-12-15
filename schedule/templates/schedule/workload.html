@@ -1,21 +1,46 @@
 <div class="two-up">
 <section class="panel" aria-labelledby="workload-heading">
   <div class="panel-head">
-    <h3 id="workload-heading">Workload over the next 14 days</h3>
+    <h3 id="workload-heading">Workload over the next 4 weeks</h3>
     <span class="legend" aria-hidden="true">Light <i class="heat-0"></i><i class="heat-1"></i><i class="heat-2"></i><i class="heat-3"></i> Heavy</span>
   </div>
-  {% for week in workload_weeks %}
-    <ul class="heatmap-week" aria-label="Week {{ forloop.counter }}">
-      {% for day in week %}
-        <li class="heatmap-day heat-{{ day.level }}{% if day.date == today %} today{% endif %}"{% if day.items %} title="{% for item in day.items %}{{ item.course.code }} · {{ item.title }}{% if not forloop.last %}, {% endif %}{% endfor %}"{% endif %}>
-          <span class="heatmap-dow">{{ day.date|date:"D" }}</span>
-          <time class="heatmap-date" datetime="{{ day.date|date:'Y-m-d' }}">{{ day.date|date:"M j" }}</time>
-          <span class="heatmap-score">{{ day.score }}</span>
-        </li>
-      {% endfor %}
-    </ul>
-  {% endfor %}
-  <p class="muted small">Pending assignments count for 1 point, quizzes for 2, and exams and projects for 3 each.</p>
+  <div class="heatmap" data-heatmap>
+    {% for week in workload_weeks %}
+      <ul class="heatmap-week" aria-label="Week {{ forloop.counter }}">
+        {% for day in week %}
+          <li>
+            <button type="button" class="heatmap-day heat-{{ day.level }}{% if day.date == today %} today{% endif %}" data-day="{{ day.date|date:'Y-m-d' }}" aria-controls="day-{{ day.date|date:'Y-m-d' }}" aria-pressed="{% if day.date == today %}true{% else %}false{% endif %}" aria-label="{{ day.date|date:'l, F j' }}: {{ day.items|length }} item{{ day.items|length|pluralize }} due">
+              <span class="heatmap-dow">{{ day.date|date:"D" }}</span>
+              <time class="heatmap-date" datetime="{{ day.date|date:'Y-m-d' }}">{{ day.date|date:"M j" }}</time>
+              <span class="heatmap-score">{{ day.score }}</span>
+            </button>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endfor %}
+    <p class="muted small">Hover over a day to see what is due, or click it to keep it open. Assignments count for 1 point, quizzes for 2, and exams and projects for 3. Shading is relative to your busiest day.</p>
+
+    <div class="day-details" aria-live="polite">
+      {% for week in workload_weeks %}{% for day in week %}
+        <div class="day-detail" id="day-{{ day.date|date:'Y-m-d' }}"{% if day.date != today %} hidden{% endif %}>
+          <h4>{{ day.date|date:"l, F j" }}{% if day.date == today %} · today{% endif %} <span class="muted">· {% if day.items %}{{ day.items|length }} due{% else %}nothing due{% endif %}</span></h4>
+          {% if day.items %}
+            <ul>
+              {% for item in day.items %}
+                <li>
+                  <span class="course-chip">{{ item.course.code }}</span>
+                  <a href="{% url 'schedule:item_edit' item.pk %}">{{ item.title }}</a>
+                  <span class="pill type-{{ item.type }}">{{ item.get_type_display }}</span>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="muted">A free day.</p>
+          {% endif %}
+        </div>
+      {% endfor %}{% endfor %}
+    </div>
+  </div>
 </section>
 
 <section class="panel{% if conflicts %} warning-panel{% endif %}" aria-labelledby="conflicts-heading">
@@ -30,7 +55,34 @@
       </ul>
     {% endfor %}
   {% else %}
-    <p class="empty">No days with multiple pending exams or projects in the next 14 days.</p>
+    <p class="empty">No days with multiple pending exams or projects in the next 4 weeks.</p>
   {% endif %}
 </section>
 </div>
+<script>
+  // Hovering or focusing a day previews it; clicking pins it.
+  (function () {
+    var map = document.querySelector("[data-heatmap]");
+    if (!map) return;
+    var buttons = map.querySelectorAll("[data-day]");
+    var pinned = map.querySelector('[aria-pressed="true"]');
+    function show(button) {
+      map.querySelectorAll(".day-detail").forEach(function (panel) {
+        panel.hidden = panel.id !== "day-" + button.dataset.day;
+      });
+      buttons.forEach(function (b) { b.classList.toggle("showing", b === button); });
+    }
+    buttons.forEach(function (button) {
+      button.addEventListener("mouseenter", function () { show(button); });
+      button.addEventListener("focus", function () { show(button); });
+      button.addEventListener("click", function () {
+        if (pinned) pinned.setAttribute("aria-pressed", "false");
+        pinned = button;
+        button.setAttribute("aria-pressed", "true");
+        show(button);
+      });
+    });
+    map.addEventListener("mouseleave", function () { if (pinned) show(pinned); });
+    if (pinned) show(pinned);
+  })();
+</script>

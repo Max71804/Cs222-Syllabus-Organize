@@ -1,5 +1,6 @@
 from collections import defaultdict
 from datetime import date, timedelta
+from math import ceil
 
 from django.contrib import messages
 from django.db import transaction
@@ -28,7 +29,10 @@ WORKLOAD_WEIGHTS = {
     ScheduleItem.ItemType.PROJECT: 3,
 }
 MAJOR_TYPES = {ScheduleItem.ItemType.EXAM, ScheduleItem.ItemType.PROJECT}
-LOOKAHEAD_DAYS = 14
+LOOKAHEAD_DAYS = 28
+# Choices for how far ahead or back the schedule table reaches.
+RANGE_WEEKS = (1, 2, 4, 8)
+HEAVY_DAY_SCORE = 6
 
 
 TEAM = [
@@ -36,7 +40,7 @@ TEAM = [
         "name": "Max Situ",
         "netid": "hsitu5",
         "blurb": "Set up the Django app and the dashboard, then built the "
-        "14-day workload heatmap and the warnings for exams and projects that "
+        "four-week workload heatmap and the warnings for exams and projects that "
         "land on the same day.",
     },
     {
@@ -113,25 +117,28 @@ def dashboard(request):
         items = items.filter(course=selected_course)
     today = timezone.localdate()
     dates = [today + timedelta(days=offset) for offset in range(LOOKAHEAD_DAYS)]
-    deadlines = defaultdict(list)
+    due_on = defaultdict(list)
     # The heatmap and conflict warnings follow the course filter too.
     for item in items:
-        if (
-            not item.completed
-            and today <= item.date <= dates[-1]
-            and item.type in WORKLOAD_WEIGHTS
-        ):
-            deadlines[item.date].append(item)
+        if not item.completed and today <= item.date <= dates[-1]:
+            due_on[item.date].append(item)
 
     days = []
     conflicts = []
     for day in dates:
-        due = deadlines[day]
-        score = sum(WORKLOAD_WEIGHTS[item.type] for item in due)
-        days.append({"date": day, "score": score, "level": min(score, 3), "items": due})
+        # Everything pending is listed for the day; only graded work is scored.
+        due = due_on[day]
+        score = sum(WORKLOAD_WEIGHTS.get(item.type, 0) for item in due)
+        days.append({"date": day, "score": score, "items": due})
         major = [item for item in due if item.type in MAJOR_TYPES]
         if len(major) > 1:
             conflicts.append({"date": day, "items": major})
+
+    # Shade each day against the busiest one, so a packed schedule still shows
+    # which days are worst. The floor keeps one quiz from looking like a crisis.
+    busiest = max(HEAVY_DAY_SCORE, *(day["score"] for day in days))
+    for day in days:
+        day["level"] = ceil(3 * day["score"] / busiest)
 
     pending = [item for item in items if not item.completed]
     upcoming = [item for item in pending if item.date >= today]
@@ -145,16 +152,41 @@ def dashboard(request):
         "next_days": (upcoming[0].date - today).days if upcoming else None,
     }
 
+    # The table shows one side of today at a time: what is still ahead
+    # (soonest first) or what has already passed (most recent first).
+    view = "past" if request.GET.get("view") == "past" else "upcoming"
+    # Optional range: only the next N weeks (upcoming) or the last N weeks (past).
+    weeks = request.GET.get("weeks", "")
+    weeks = int(weeks) if weeks.isdigit() and int(weeks) in RANGE_WEEKS else None
+    span = timedelta(weeks=weeks) if weeks else None
+    past_items = [
+        item
+        for item in items
+        if item.date < today and (span is None or item.date >= today - span)
+    ]
+    upcoming_items = [
+        item
+        for item in items
+        if item.date >= today and (span is None or item.date < today + span)
+    ]
+    shown = past_items[::-1] if view == "past" else upcoming_items
+
     return render(
         request,
         "schedule/dashboard.html",
         {
             "courses": courses,
-            "items": items,
+            "items": shown,
+            "view": view,
+            "weeks": weeks,
+            "range_weeks": RANGE_WEEKS,
+            "upcoming_count": len(upcoming_items),
+            "past_count": len(past_items),
+            "has_items": bool(total),
             "stats": stats,
             "today": today,
             "selected_course": selected_course,
-            "workload_weeks": [days[:7], days[7:]],
+            "workload_weeks": [days[i : i + 7] for i in range(0, len(days), 7)],
             "conflicts": conflicts,
             "syllabi": Syllabus.objects.select_related("course")[:5],
         },

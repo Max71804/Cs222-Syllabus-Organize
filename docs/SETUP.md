@@ -41,7 +41,8 @@ after cloning. Use `git branch -a` to see branch names.
 - Home page at `/` that introduces the problem, how the app works, and the team; the schedule is at `/schedule/`
 - Light and dark themes with a toggle in the nav bar
 - Add a new course while uploading a syllabus
-- Demo syllabi in `docs/demo/` that parse cleanly (use the Fall 2026 file through December and the Spring 2027 file from January)
+- Sample syllabi in `docs/sample_syllabi/` that parse cleanly (use the Fall 2026 file through December and the Spring 2027 file from January)
+- `python manage.py load_sample_data` fills the schedule with 11 courses and about 390 deadlines dated around today; it is safe to run more than once
 
 
 ## Run checks
