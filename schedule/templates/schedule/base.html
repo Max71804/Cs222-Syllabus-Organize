@@ -63,7 +63,6 @@
     code { font-family: var(--mono); font-size: .88em; }
     .muted { color: var(--muted); }
     .small { font-size: .84rem; }
-    .footnote { margin-top: 4rem; font-size: .82rem; color: var(--muted); }
 
     .actions { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1rem 0 0; }
     .button, button { display: inline-flex; align-items: center; border: 2px solid var(--accent); border-radius: 4px;
@@ -240,7 +239,6 @@
   <main>
     {% for message in messages %}<p class="message message-{{ message.tags }}">{{ message }}</p>{% endfor %}
     {% block content %}{% endblock %}
-    <p class="footnote">CS 222 prototype — local development only. Do not upload private student data.</p>
   </main>
   {% endblock %}
   <script>
