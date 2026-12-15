@@ -1,11 +1,14 @@
 from django.contrib import messages
 from django.db import transaction
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
+from .calendar_export import build_calendar
 from .deadlines import Confidence, TermWindow, detect_deadlines, guess_term
 from .extraction import ExtractionError, extract_text
 from .forms import (
+    CalendarExportForm,
     CourseForm,
     ReviewFormSet,
     ScheduleItemForm,
@@ -218,3 +221,32 @@ def save_reviewed_items(course, formset):
         else:
             skipped += 1
     return created, skipped
+
+
+def calendar_export(request):
+    """Show export options; download the .ics file when the form is submitted."""
+    if "download" not in request.GET:
+        return render(
+            request, "schedule/calendar_export.html", {"form": CalendarExportForm()}
+        )
+
+    form = CalendarExportForm(request.GET)
+    if not form.is_valid():
+        return render(
+            request, "schedule/calendar_export.html", {"form": form}, status=400
+        )
+
+    items = list(form.filtered_items())
+    if not items:
+        return render(
+            request,
+            "schedule/calendar_export.html",
+            {"form": form, "empty": True},
+        )
+
+    response = HttpResponse(
+        build_calendar(items, reminder_days=form.cleaned_data["reminder_days"]),
+        content_type="text/calendar; charset=utf-8",
+    )
+    response["Content-Disposition"] = 'attachment; filename="syllabus-deadlines.ics"'
+    return response

@@ -15,4 +15,5 @@ urlpatterns = [
     path("syllabi/<int:pk>/", views.syllabus_detail, name="syllabus_detail"),
     path("syllabi/<int:pk>/review/", views.syllabus_review, name="syllabus_review"),
     path("syllabi/<int:pk>/delete/", views.syllabus_delete, name="syllabus_delete"),
+    path("export/", views.calendar_export, name="calendar_export"),
 ]
